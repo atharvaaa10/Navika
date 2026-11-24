@@ -1,0 +1,73 @@
+{
+  "overall": {
+    "scope": "portfolio",
+    "portfolio_id": "11111111-1111-1111-1111-111111111111",
+    "as_of": "2026-11-24",
+    "score": 48,
+    "label": "Moderate",
+    "reason": null,
+    "total_value": "100000.00",
+    "factors": [
+      {
+        "key": "equity",
+        "score": "24.00",
+        "max": 40,
+        "detail": {
+          "share_pct": "60.00"
+        },
+        "explanation": "Effective equity exposure of 60.00% contributes 24.00 points."
+      },
+      {
+        "key": "small_cap",
+        "score": "5.00",
+        "max": 25,
+        "detail": {
+          "share_pct": "20.00"
+        },
+        "explanation": "Small-cap equity allocation of 20.00% contributes 5.00 points."
+      },
+      {
+        "key": "concentration",
+        "score": "13.00",
+        "max": 20,
+        "detail": {
+          "share_pct": "40.00"
+        },
+        "explanation": "Largest single fund accounts for 40.00% of portfolio (13 points)."
+      },
+      {
+        "key": "volatility",
+        "score": "5.90",
+        "max": 15,
+        "detail": {
+          "points": "5.90"
+        },
+        "explanation": "Weighted category volatility score is 5.90 out of 15."
+      }
+    ],
+    "largest_holding": {
+      "scheme_code": 122639,
+      "name": "Parag Parikh Flexi Cap Fund",
+      "share_pct": "40.00"
+    },
+    "flags": {
+      "fallback_positions": 0,
+      "stale_positions": 0,
+      "hybrid_equity_estimated": false
+    },
+    "methodology_version": 1,
+    "methodology_note": "The 4-factor risk score is calculated at the category level and is approximate. It evaluates asset class equity exposure, small-cap concentration, single-fund concentration, and category-level historical volatility. It is not based on individual portfolio holdings or securities and does not constitute investment advice.",
+    "disclaimer": "For educational and informational purposes only. Not investment advice. Projections do not account for taxes, exit loads, or market volatility."
+  },
+  "portfolios": [
+    {
+      "portfolio_id": "11111111-1111-1111-1111-111111111111",
+      "portfolio_name": "Retirement",
+      "score": 48,
+      "label": "Moderate",
+      "reason": null,
+      "total_value": "100000.00"
+    }
+  ],
+  "as_of": "2026-11-24"
+}

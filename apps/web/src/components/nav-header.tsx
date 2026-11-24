@@ -50,6 +50,18 @@ export function NavHeader() {
               >
                 Funds
               </Link>
+              <Link
+                href="/risk"
+                className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+              >
+                Risk
+              </Link>
+              <Link
+                href="/goals"
+                className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+              >
+                Goals
+              </Link>
               <span className="hidden text-xs text-muted-foreground sm:inline-block">
                 {user.email}
               </span>

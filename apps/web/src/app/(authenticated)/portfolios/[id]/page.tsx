@@ -35,6 +35,7 @@ import { SipCard } from "@/components/sips/sip-card";
 import { InstallmentsDialog } from "@/components/sips/installments-dialog";
 import { ImportDialog } from "@/components/imports/import-dialog";
 import { ImportHistory } from "@/components/imports/import-history";
+import { RebalanceSection } from "@/components/rebalance/rebalance-section";
 import { ValuationCards, formatXirrPercent, getXirrMessage } from "@/components/valuation/valuation-cards";
 import { ValueSeriesChart } from "@/components/valuation/value-series-chart";
 import { getPortfolioValuation } from "@/lib/valuation-api";
@@ -744,6 +745,9 @@ export default function PortfolioDetailPage({ params }: PageProps) {
           )}
         </CardContent>
       </Card>
+
+      {/* Asset Class Rebalancing Section */}
+      <RebalanceSection portfolioId={id} />
 
       {/* Holdings Table (Average Cost Derived Positions) */}
       <Card>

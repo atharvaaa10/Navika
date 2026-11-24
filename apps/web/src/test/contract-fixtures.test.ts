@@ -36,6 +36,18 @@ import {
   ValuationResponseSchema,
   ValuationSummaryResponseSchema,
   ValueSeriesResponseSchema,
+  RebalanceResponseSchema,
+  RebalanceRunsListResponseSchema,
+  RebalanceRunDetailResponseSchema,
+  RiskResponseSchema,
+  RiskSummaryResponseSchema,
+  GoalResponseSchema,
+  GoalsListResponseSchema,
+  RebalanceNoTargetsErrorSchema,
+  RebalanceNoHoldingsErrorSchema,
+  GoalInvalidDateErrorSchema,
+  GoalLimitReachedErrorSchema,
+  GoalNotFoundErrorSchema,
   validateContract,
 } from "@/lib/schemas/contract";
 
@@ -78,6 +90,23 @@ import valuationWithXirrNullFixture from "./fixtures/contract/valuation-with-xir
 import valuationWithAmbiguousXirrFixture from "./fixtures/contract/valuation-with-ambiguous-xirr.json";
 import valuationSummaryFixture from "./fixtures/contract/valuation-summary.json";
 import valueSeriesFixture from "./fixtures/contract/value-series.json";
+import rebalanceResponseFixture from "./fixtures/contract/rebalance-response.json";
+import rebalanceNoTargetsFixture from "./fixtures/contract/rebalance-no-targets.json";
+import rebalanceNoHoldingsFixture from "./fixtures/contract/rebalance-no-holdings.json";
+import rebalanceRunsListFixture from "./fixtures/contract/rebalance-runs-list.json";
+import rebalanceRunDetailFixture from "./fixtures/contract/rebalance-run-detail.json";
+import riskResponseFixture from "./fixtures/contract/risk-response.json";
+import riskSummaryFixture from "./fixtures/contract/risk-summary.json";
+import riskWithReasonFixture from "./fixtures/contract/risk-with-reason.json";
+import goalsListFixture from "./fixtures/contract/goals-list.json";
+import goalDetailFixture from "./fixtures/contract/goal-detail.json";
+import goalPreviewFixture from "./fixtures/contract/goal-preview.json";
+import errorRebalanceNoTargetsFixture from "./fixtures/contract/error-rebalance-no-targets.json";
+import errorRebalanceNoHoldingsFixture from "./fixtures/contract/error-rebalance-no-holdings.json";
+import errorGoalInvalidDateFixture from "./fixtures/contract/error-goal-invalid-date.json";
+import errorGoalLimitReachedFixture from "./fixtures/contract/error-goal-limit-reached.json";
+import errorGoalNotFoundFixture from "./fixtures/contract/error-goal-not-found.json";
+
 
 
 describe("Committed Contract Fixtures Validation", () => {
@@ -410,6 +439,125 @@ describe("Committed Contract Fixtures Validation", () => {
     expect(ser.points[0]?.value).toBe("5000.00");
     expect(ser.points[1]?.value).toBe("9600.00");
   });
+
+  // Phase 6 tests
+  it("validates Phase 6 rebalance fixtures", () => {
+    const reb = validateContract(
+      RebalanceResponseSchema,
+      rebalanceResponseFixture,
+      "rebalance-response.json",
+    );
+    expect(reb.drift_score).toBe("5.0000");
+    expect(reb.suggestions.length).toBe(2);
+
+    const noTgt = validateContract(
+      RebalanceResponseSchema,
+      rebalanceNoTargetsFixture,
+      "rebalance-no-targets.json",
+    );
+    expect(noTgt.reason).toBe("NO_TARGETS");
+
+    const noHld = validateContract(
+      RebalanceResponseSchema,
+      rebalanceNoHoldingsFixture,
+      "rebalance-no-holdings.json",
+    );
+    expect(noHld.reason).toBe("NO_HOLDINGS");
+
+    const runsList = validateContract(
+      RebalanceRunsListResponseSchema,
+      rebalanceRunsListFixture,
+      "rebalance-runs-list.json",
+    );
+    expect(runsList.items.length).toBe(1);
+
+    const runDetail = validateContract(
+      RebalanceRunDetailResponseSchema,
+      rebalanceRunDetailFixture,
+      "rebalance-run-detail.json",
+    );
+    expect(runDetail.suggestions_count).toBe(2);
+  });
+
+  it("validates Phase 6 risk fixtures", () => {
+    const risk = validateContract(
+      RiskResponseSchema,
+      riskResponseFixture,
+      "risk-response.json",
+    );
+    expect(risk.score).toBe(48);
+    expect(risk.label).toBe("Moderate");
+    expect(risk.factors.length).toBe(4);
+
+    const riskSum = validateContract(
+      RiskSummaryResponseSchema,
+      riskSummaryFixture,
+      "risk-summary.json",
+    );
+    expect(riskSum.overall.score).toBe(48);
+    expect(riskSum.portfolios.length).toBe(1);
+
+    const riskReason = validateContract(
+      RiskResponseSchema,
+      riskWithReasonFixture,
+      "risk-with-reason.json",
+    );
+    expect(riskReason.reason).toBe("NO_HOLDINGS");
+    expect(riskReason.score).toBeNull();
+  });
+
+  it("validates Phase 6 goals fixtures", () => {
+    const goalsList = validateContract(
+      GoalsListResponseSchema,
+      goalsListFixture,
+      "goals-list.json",
+    );
+    expect(goalsList.length).toBe(1);
+
+    const goalDetail = validateContract(
+      GoalResponseSchema,
+      goalDetailFixture,
+      "goal-detail.json",
+    );
+    expect(goalDetail.name).toBe("House Down Payment");
+    expect(goalDetail.projection.projected_value).toBe("240775.78");
+
+    const goalPrev = validateContract(
+      GoalResponseSchema,
+      goalPreviewFixture,
+      "goal-preview.json",
+    );
+    expect(goalPrev.projection.required_sip).toBe("10720.12");
+  });
+
+  it("validates Phase 6 error fixtures", () => {
+    validateContract(
+      RebalanceNoTargetsErrorSchema,
+      errorRebalanceNoTargetsFixture,
+      "error-rebalance-no-targets.json",
+    );
+    validateContract(
+      RebalanceNoHoldingsErrorSchema,
+      errorRebalanceNoHoldingsFixture,
+      "error-rebalance-no-holdings.json",
+    );
+    validateContract(
+      GoalInvalidDateErrorSchema,
+      errorGoalInvalidDateFixture,
+      "error-goal-invalid-date.json",
+    );
+    validateContract(
+      GoalLimitReachedErrorSchema,
+      errorGoalLimitReachedFixture,
+      "error-goal-limit-reached.json",
+    );
+    validateContract(
+      GoalNotFoundErrorSchema,
+      errorGoalNotFoundFixture,
+      "error-goal-not-found.json",
+    );
+  });
 });
+
 
 

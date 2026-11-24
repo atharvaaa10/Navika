@@ -243,5 +243,40 @@ All API responses must strictly follow the standard envelope:
   - Valuation and summary endpoints return `Cache-Control: no-store` to prevent caching of sensitive financial metrics.
   - Rate limited to 120 requests/minute per authenticated user (`VALUATION_REQUESTS_PER_MIN = 120`).
 
+## 17. Rebalancing, Risk Scoring & Goals Architecture
+- **Pure Engine Separation**:
+  - Full architectural specifications in [docs/rebalancing.md](docs/rebalancing.md), [docs/risk.md](docs/risk.md), [docs/goals.md](docs/goals.md), and [docs/engines.md](docs/engines.md).
+  - All calculation logic is isolated in pure functions within `apps/api/app/services/`:
+    - `rebalance.py` for asset-class drift and rebalancing recommendations.
+    - `risk.py` and `risk_mapping.py` for 4-factor portfolio risk scoring.
+    - `goal_projection.py` for period-start compounding and required contribution math.
+- **Rebalancing Rules & Thresholds**:
+  - Operates strictly at the asset-class level (`equity`, `debt`, `gold`), matching SIP Tracker.
+  - Minimum trade amount: ₹500.00 (`REBALANCE_MIN_AMOUNT`).
+  - Minimum class drift: 1.00% (`REBALANCE_MIN_CLASS_DRIFT_PCT`).
+  - Threshold comparisons use unrounded `Decimal` values.
+  - Total drift score is $\frac{\sum |\text{class\_drift}|}{2}$ (`DRIFT_DIVISOR = Decimal("2")`).
+  - Maximum 100 saved runs kept per portfolio (`MAX_REBALANCE_RUNS_PER_PORTFOLIO = 100`).
+- **4-Factor Risk Model**:
+  - Factor weights sum to 100: Equity 40, Small-Cap 25, Concentration 20, Volatility 15.
+  - Score bands: Conservative (0–33), Moderate (34–66), Aggressive (67–100).
+  - Positions in the same scheme code are aggregated before evaluating single-fund concentration.
+  - Concentration step function: $\ge 70\%$ (20 pts), $\ge 50\%$ (15 pts), $\ge 35\%$ (10 pts), $\ge 20\%$ (5 pts), $< 20\%$ (0 pts).
+  - Sub-category volatility maps canonical SEBI/AMFI classes to points (2.0 to 15.0).
+  - Hybrid equity participation fractions are explicitly mapped (Aggressive Hybrid 0.70, Balanced Advantage 0.65, etc.).
+- **Goals & Projections**:
+  - Fixed nominal return rate: 12.00% annual / 1.00% monthly ($r_m = 0.01$).
+  - Period-start compounding (annuity due multiplier $M(n) = 1.01 \times \frac{1.01^n - 1}{0.01}$).
+  - Maximum 50 goals per user (`MAX_GOALS_PER_USER = 50`), max 20 linked items per goal (`GOAL_MAX_LINKS = 20`), max 60 years ahead (`GOAL_MAX_YEARS = 60`).
+  - Status derivation: `achieved` (current value $\ge$ target), `on_track` (projected value $\ge$ target), `off_track` (projected value $<$ target).
+- **Error Codes**:
+  - `REBALANCE_NO_TARGETS` (HTTP 422): Portfolio has no configured targets or targets do not sum to 100.00%.
+  - `REBALANCE_NO_HOLDINGS` (HTTP 422): Portfolio has zero open holdings value.
+  - `REBALANCE_RUN_NOT_FOUND` (HTTP 404): Saved rebalance run does not exist or belongs to another user.
+  - `GOAL_NOT_FOUND` (HTTP 404): Goal does not exist or belongs to another user.
+  - `GOAL_LIMIT_REACHED` (HTTP 422): User has reached the 50 goal ceiling.
+  - `GOAL_INVALID_DATE` (HTTP 422): Target date is in the past, today, or more than 60 years in the future.
+
+
 
 

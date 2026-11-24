@@ -668,5 +668,251 @@ export const ValueSeriesResponseSchema = z.object({
 });
 export type ValueSeriesResponse = z.infer<typeof ValueSeriesResponseSchema>;
 
+// -------------------------------------------------------------
+// Phase 6: Rebalancing, Risk Scoring, and Goals
+// -------------------------------------------------------------
+
+// Rebalance schemas
+export const RebalanceRowSchema = z.object({
+  asset_class: z.string(),
+  has_target: z.boolean(),
+  current_value: z.string(),
+  current_pct: z.string(),
+  target_pct: z.string(),
+  target_value: z.string(),
+  difference: z.string(),
+  class_drift: z.string(),
+  action: z.enum(["buy", "sell", "hold"]),
+  amount: z.string().nullable().optional(),
+});
+export type RebalanceRow = z.infer<typeof RebalanceRowSchema>;
+
+export const RebalanceSuggestionSchema = z.object({
+  asset_class: z.string(),
+  action: z.enum(["buy", "sell"]),
+  amount: z.string(),
+  reason: z.string(),
+});
+export type RebalanceSuggestion = z.infer<typeof RebalanceSuggestionSchema>;
+
+export const RebalanceThresholdsSchema = z.object({
+  min_amount: z.string(),
+  min_class_drift_pct: z.string(),
+});
+export type RebalanceThresholds = z.infer<typeof RebalanceThresholdsSchema>;
+
+export const RebalanceFlagsSchema = z.object({
+  fallback_positions: z.number(),
+  stale_positions: z.number(),
+});
+export type RebalanceFlags = z.infer<typeof RebalanceFlagsSchema>;
+
+export const RebalanceResponseSchema = z.object({
+  portfolio_id: z.string(),
+  as_of: z.string().nullable(),
+  total_value: z.string(),
+  drift_score: z.string().nullable(),
+  reason: z.string().nullable(),
+  thresholds: RebalanceThresholdsSchema,
+  rows: z.array(RebalanceRowSchema),
+  suggestions: z.array(RebalanceSuggestionSchema),
+  flags: RebalanceFlagsSchema,
+  methodology_version: z.number(),
+  disclaimer: z.string(),
+});
+export type RebalanceResponse = z.infer<typeof RebalanceResponseSchema>;
+
+export const RebalanceRunSummarySchema = z.object({
+  id: z.string(),
+  portfolio_id: z.string(),
+  created_at: z.string(),
+  as_of: z.string().nullable(),
+  total_value: z.string(),
+  drift_score: z.string(),
+  suggestions_count: z.number(),
+  methodology_version: z.number(),
+});
+export type RebalanceRunSummary = z.infer<typeof RebalanceRunSummarySchema>;
+
+export const RebalanceRunDetailResponseSchema = z.object({
+  id: z.string(),
+  portfolio_id: z.string(),
+  created_at: z.string(),
+  as_of: z.string().nullable(),
+  total_value: z.string(),
+  drift_score: z.string(),
+  suggestions_count: z.number(),
+  methodology_version: z.number(),
+  snapshot: z.record(z.unknown()),
+});
+export type RebalanceRunDetailResponse = z.infer<typeof RebalanceRunDetailResponseSchema>;
+
+export const RebalanceRunsListResponseSchema = z.object({
+  items: z.array(RebalanceRunSummarySchema),
+  has_more: z.boolean(),
+});
+export type RebalanceRunsListResponse = z.infer<typeof RebalanceRunsListResponseSchema>;
+
+// Risk schemas
+export const RiskFactorDetailSchema = z.object({
+  key: z.string(),
+  score: z.string(),
+  max: z.number(),
+  detail: z.record(z.unknown()),
+  explanation: z.string(),
+});
+export type RiskFactorDetail = z.infer<typeof RiskFactorDetailSchema>;
+
+export const LargestHoldingSchema = z.object({
+  scheme_code: z.number(),
+  name: z.string(),
+  share_pct: z.string(),
+});
+export type LargestHolding = z.infer<typeof LargestHoldingSchema>;
+
+export const RiskFlagsSchema = z.object({
+  fallback_positions: z.number(),
+  stale_positions: z.number(),
+  hybrid_equity_estimated: z.boolean(),
+});
+export type RiskFlags = z.infer<typeof RiskFlagsSchema>;
+
+export const RiskResponseSchema = z.object({
+  scope: z.string(),
+  portfolio_id: z.string().nullable().optional(),
+  as_of: z.string().nullable(),
+  score: z.number().nullable(),
+  label: z.string().nullable(),
+  reason: z.string().nullable(),
+  total_value: z.string(),
+  factors: z.array(RiskFactorDetailSchema),
+  largest_holding: LargestHoldingSchema.nullable(),
+  flags: RiskFlagsSchema,
+  methodology_version: z.number(),
+  methodology_note: z.string(),
+  disclaimer: z.string(),
+});
+export type RiskResponse = z.infer<typeof RiskResponseSchema>;
+
+export const PortfolioRiskSummaryItemSchema = z.object({
+  portfolio_id: z.string(),
+  portfolio_name: z.string(),
+  score: z.number().nullable(),
+  label: z.string().nullable(),
+  reason: z.string().nullable(),
+  total_value: z.string(),
+});
+export type PortfolioRiskSummaryItem = z.infer<typeof PortfolioRiskSummaryItemSchema>;
+
+export const RiskSummaryResponseSchema = z.object({
+  overall: RiskResponseSchema,
+  portfolios: z.array(PortfolioRiskSummaryItemSchema),
+  as_of: z.string().nullable(),
+});
+export type RiskSummaryResponse = z.infer<typeof RiskSummaryResponseSchema>;
+
+// Goals schemas
+export const GoalInputsSchema = z.object({
+  manual_current_value: z.string(),
+  linked_portfolios_value: z.string(),
+  current_value: z.string(),
+  manual_monthly_sip: z.string(),
+  linked_sips_monthly: z.string(),
+  monthly_sip: z.string(),
+});
+export type GoalInputs = z.infer<typeof GoalInputsSchema>;
+
+export const GoalProjectionSchema = z.object({
+  assumed_annual_return_pct: z.string(),
+  projected_value: z.string(),
+  shortfall: z.string(),
+  required_sip: z.string().nullable(),
+  additional_monthly_needed: z.string().nullable(),
+  progress_pct: z.string(),
+});
+export type GoalProjection = z.infer<typeof GoalProjectionSchema>;
+
+export const LinkedPortfolioSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  current_value: z.string(),
+});
+export type LinkedPortfolio = z.infer<typeof LinkedPortfolioSchema>;
+
+export const LinkedSipSchema = z.object({
+  id: z.string(),
+  fund_name: z.string(),
+  status: z.string(),
+  monthly_amount_used: z.string(),
+});
+export type LinkedSip = z.infer<typeof LinkedSipSchema>;
+
+export const GoalFlagsSchema = z.object({
+  fallback_positions: z.number(),
+  stale_positions: z.number(),
+  shares_portfolios: z.boolean(),
+  has_step_up_sips: z.boolean(),
+});
+export type GoalFlags = z.infer<typeof GoalFlagsSchema>;
+
+export const GoalResponseSchema = z.object({
+  id: z.string().nullable().optional(),
+  name: z.string(),
+  target_amount: z.string(),
+  target_date: z.string(),
+  months_remaining: z.number(),
+  status: z.string(),
+  inputs: GoalInputsSchema,
+  projection: GoalProjectionSchema,
+  linked_portfolios: z.array(LinkedPortfolioSchema),
+  linked_sips: z.array(LinkedSipSchema),
+  flags: GoalFlagsSchema,
+  as_of: z.string(),
+  disclaimer: z.string(),
+  created_at: z.string().nullable().optional(),
+});
+export type GoalResponse = z.infer<typeof GoalResponseSchema>;
+
+export const GoalsListResponseSchema = z.array(GoalResponseSchema);
+export type GoalsListResponse = z.infer<typeof GoalsListResponseSchema>;
+
+// Phase 6 Error Schemas
+export const RebalanceNoTargetsErrorSchema = z.object({
+  code: z.literal("REBALANCE_NO_TARGETS"),
+  message: z.string(),
+  details: z.unknown().optional(),
+});
+
+export const RebalanceNoHoldingsErrorSchema = z.object({
+  code: z.literal("REBALANCE_NO_HOLDINGS"),
+  message: z.string(),
+  details: z.unknown().optional(),
+});
+
+export const RebalanceRunNotFoundErrorSchema = z.object({
+  code: z.literal("REBALANCE_RUN_NOT_FOUND"),
+  message: z.string(),
+  details: z.unknown().optional(),
+});
+
+export const GoalNotFoundErrorSchema = z.object({
+  code: z.literal("GOAL_NOT_FOUND"),
+  message: z.string(),
+  details: z.unknown().optional(),
+});
+
+export const GoalLimitReachedErrorSchema = z.object({
+  code: z.literal("GOAL_LIMIT_REACHED"),
+  message: z.string(),
+  details: z.unknown().optional(),
+});
+
+export const GoalInvalidDateErrorSchema = z.object({
+  code: z.literal("GOAL_INVALID_DATE"),
+  message: z.string(),
+  details: z.unknown().optional(),
+});
+
+
 
 

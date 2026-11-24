@@ -1,0 +1,19 @@
+{
+  "scope": "portfolio",
+  "portfolio_id": "11111111-1111-1111-1111-111111111111",
+  "as_of": "2026-11-24",
+  "score": null,
+  "label": null,
+  "reason": "NO_HOLDINGS",
+  "total_value": "0.00",
+  "factors": [],
+  "largest_holding": null,
+  "flags": {
+    "fallback_positions": 0,
+    "stale_positions": 0,
+    "hybrid_equity_estimated": false
+  },
+  "methodology_version": 1,
+  "methodology_note": "The 4-factor risk score is calculated at the category level and is approximate. It evaluates asset class equity exposure, small-cap concentration, single-fund concentration, and category-level historical volatility. It is not based on individual portfolio holdings or securities and does not constitute investment advice.",
+  "disclaimer": "For educational and informational purposes only. Not investment advice. Projections do not account for taxes, exit loads, or market volatility."
+}

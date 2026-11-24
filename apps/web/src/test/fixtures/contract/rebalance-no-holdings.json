@@ -1,0 +1,19 @@
+{
+  "portfolio_id": "11111111-1111-1111-1111-111111111111",
+  "as_of": "2026-11-24",
+  "total_value": "0.00",
+  "drift_score": null,
+  "reason": "NO_HOLDINGS",
+  "thresholds": {
+    "min_amount": "500.00",
+    "min_class_drift_pct": "1.00"
+  },
+  "rows": [],
+  "suggestions": [],
+  "flags": {
+    "fallback_positions": 0,
+    "stale_positions": 0
+  },
+  "methodology_version": 1,
+  "disclaimer": "For educational and informational purposes only. Not investment advice. Projections do not account for taxes, exit loads, or market volatility."
+}

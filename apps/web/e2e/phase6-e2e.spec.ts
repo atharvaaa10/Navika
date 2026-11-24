@@ -1,0 +1,214 @@
+import { test, expect, type Page } from "@playwright/test";
+import * as fs from "fs";
+import * as path from "path";
+import Decimal from "decimal.js";
+
+const evidenceDir = "E:\\USER\\Projects\\_evidence\\e2e";
+if (!fs.existsSync(evidenceDir)) {
+  try {
+    fs.mkdirSync(evidenceDir, { recursive: true });
+  } catch {
+    // best-effort
+  }
+}
+
+function attachErrorGuards(page: Page) {
+  page.on("pageerror", (err) => {
+    console.error("PAGE_ERROR_FULL_STACK:\n", err.stack || err.message);
+    throw new Error(`Uncaught page error: ${err.stack || err.message}`);
+  });
+
+  page.on("console", (msg) => {
+    const text = msg.text();
+    if (msg.type() === "error") {
+      if (
+        text.includes("401 (Unauthorized)") ||
+        text.includes("409 (Conflict)") ||
+        text.includes("404 (Not Found)") ||
+        text.includes("422 (Unprocessable Entity)") ||
+        text.includes("asChild")
+      ) {
+        return;
+      }
+      throw new Error(`Console error detected: ${text}`);
+    }
+    if (msg.type() === "warning" && (text.includes("hydration") || text.includes("Hydration"))) {
+      throw new Error(`Hydration warning detected: ${text}`);
+    }
+  });
+}
+
+test.describe("Phase 6 Rebalance, Risk Score, and Goals Flow", () => {
+  test("rebalance suggestions, saved run history, 4-factor risk scoring, and goals projection", async ({
+    page,
+    request,
+  }) => {
+    attachErrorGuards(page);
+
+    const timestamp = Date.now();
+    const testEmail = `phase6_investor_${timestamp}@example.com`;
+    const testPassword = "SuperSecret123!";
+
+    // --- STEP 1: Register through the UI ---
+    await page.goto("/register");
+    await page.waitForLoadState("networkidle");
+
+    await page.fill("#email", testEmail);
+    await page.fill("#password", testPassword);
+    await page.fill("#confirmPassword", testPassword);
+    await page.click('button[type="submit"]');
+
+    await page.waitForURL("**/dashboard", { timeout: 15000 });
+    await page.waitForLoadState("networkidle");
+    await page.screenshot({ path: path.join(evidenceDir, "step-p6-1-dashboard.png") });
+
+    // --- STEP 2: Navigate to Portfolios and Create Portfolio ---
+    await page.click('a[href="/portfolios"]');
+    await page.waitForURL("**/portfolios", { timeout: 15000 });
+    await page.waitForLoadState("networkidle");
+
+    await page.click("button:has-text('Create Portfolio')");
+    await page.fill("#portfolio-name", "Phase 6 Wealth Portfolio");
+    await page.fill("#portfolio-desc", "Portfolio for rebalance, risk, and goals verification");
+    await page.click('button[type="submit"]:has-text("Create Portfolio")');
+    await page.waitForTimeout(1000);
+
+    const portfolioLink = page.locator('a:has-text("Phase 6 Wealth Portfolio")').first();
+    await expect(portfolioLink).toBeVisible({ timeout: 10000 });
+    await portfolioLink.click();
+    await page.waitForURL("**/portfolios/*", { timeout: 15000 });
+    await page.waitForLoadState("networkidle");
+
+    // Extract portfolio ID from URL
+    const urlParts = page.url().split("/");
+    const portfolioId = urlParts[urlParts.length - 1];
+
+    // --- STEP 3: Set Target Allocations (Equity 50%, Debt 50%) ---
+    await page.click('button:has-text("Initialize Default (60/30/10)")');
+    await page.waitForTimeout(500);
+
+    const targetInputs = page.locator('input[type="number"][step="0.01"]');
+    await targetInputs.nth(0).fill("50.00"); // equity
+    await targetInputs.nth(1).fill("50.00"); // debt
+    await targetInputs.nth(2).fill("0.00");  // gold
+    await page.click('button:has-text("Save Targets")');
+    await page.waitForTimeout(1000);
+
+    // --- STEP 4: Add Transactions (Equity ~70%, Debt ~30%) ---
+    // Transaction 1: Equity (122639) - 100 units @ 50 = 5000.00
+    await page.click("button:has-text('Add Transaction')");
+    await page.waitForSelector("#txn-scheme-search");
+    await page.fill("#txn-scheme-search", "122639");
+    await page.waitForTimeout(600);
+    await page.click("button:has-text('Select')");
+
+    await page.fill("#txn-date", "2025-01-15");
+    await page.fill("#txn-units", "100.0000");
+    await page.fill("#txn-nav", "50.00000000");
+    await page.fill("#txn-amount", "5000.00");
+    await page.click("button:has-text('Record Transaction')");
+    await page.waitForTimeout(1500);
+
+    // Transaction 2: Debt (129009) - 200 units @ 11.5157 = 2303.14
+    await page.click("button:has-text('Add Transaction')");
+    await page.waitForSelector("#txn-scheme-search");
+    await page.fill("#txn-scheme-search", "129009");
+    await page.waitForTimeout(600);
+    await page.click("button:has-text('Select')");
+
+    await page.fill("#txn-date", "2025-01-15");
+    await page.fill("#txn-units", "200.0000");
+    await page.fill("#txn-nav", "11.51570000");
+    await page.fill("#txn-amount", "2303.14");
+    await page.click("button:has-text('Record Transaction')");
+    await page.waitForTimeout(1500);
+
+    // --- STEP 5: Verify Rebalance Section on Portfolio Page ---
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+
+    // Verify Asset Allocation & Drift card
+    await expect(page.locator("text=Asset Allocation & Drift")).toBeVisible();
+    await expect(page.locator("text=Drift Score:")).toBeVisible();
+
+    // Verify Rebalance suggestions and rows
+    await expect(page.locator("text=Actionable Suggestions")).toBeVisible();
+    await expect(page.locator("button:has-text('Save this run')")).toBeVisible();
+
+    // Save Rebalance Run Snapshot
+    await page.click("button:has-text('Save this run')");
+    await page.waitForTimeout(1500);
+    await expect(page.locator("text=Rebalance snapshot saved successfully.")).toBeVisible();
+
+    // Verify Run appears in Saved Run History
+    await expect(page.locator("text=Saved Run History")).toBeVisible();
+    const historyRows = page.locator("table").last().locator("tbody tr");
+    await expect(historyRows.first()).toBeVisible();
+
+    await page.screenshot({ path: path.join(evidenceDir, "step-p6-2-rebalance-saved.png") });
+
+    // Delete the saved run
+    page.once("dialog", (dialog) => dialog.accept());
+    const deleteRunBtn = historyRows.first().locator("button").last();
+    await deleteRunBtn.click();
+    await page.waitForTimeout(1000);
+
+    // --- STEP 6: Verify Risk Analysis Page (/risk) ---
+    await page.goto("/risk");
+    await page.waitForLoadState("networkidle");
+
+    await expect(page.locator("h1:has-text('Portfolio Risk Scoring')")).toBeVisible();
+    // Risk score gauge and label
+    await expect(page.locator("text=Equity Allocation Factor")).toBeVisible();
+    await expect(page.locator("text=Small-Cap Concentration Factor")).toBeVisible();
+    await expect(page.locator("text=Single Fund Concentration")).toBeVisible();
+    await expect(page.locator("text=Category Volatility Factor")).toBeVisible();
+
+    await page.screenshot({ path: path.join(evidenceDir, "step-p6-3-risk-page.png") });
+
+    // --- STEP 7: Verify Financial Goals Page (/goals) ---
+    await page.goto("/goals");
+    await page.waitForLoadState("networkidle");
+
+    await expect(page.locator("h1:has-text('Financial Goals')")).toBeVisible();
+
+    // Open Create Goal Dialog
+    const createGoalBtn = page.locator("button:has-text('Create Goal'), button:has-text('Create Your First Goal')").first();
+    await createGoalBtn.click();
+    await page.waitForTimeout(500);
+
+    // Fill Goal Form: Target 250,000, 12 months ahead, manual current 100,000, manual monthly 10,000
+    await page.fill("#goal-name", "Dream Home 2027");
+    await page.fill("#goal-target-amount", "250000");
+
+    const targetDate = new Date();
+    targetDate.setFullYear(targetDate.getFullYear() + 1);
+    const dateStr = targetDate.toISOString().split("T")[0];
+    await page.fill("#goal-target-date", dateStr);
+
+    await page.fill("#goal-manual-current", "100000");
+    await page.fill("#goal-manual-sip", "10000");
+
+    // Click Save Goal
+    await page.click('button[type="submit"]:has-text("Save Goal")');
+    await page.waitForTimeout(1500);
+
+    // Verify Goal Card appeared
+    await expect(page.locator("text=Dream Home 2027")).toBeVisible();
+    await expect(page.locator("text=Projected at 12%:")).toBeVisible();
+    await expect(page.locator("text=Projected Shortfall:")).toBeVisible();
+    await expect(page.locator("text=Off Track")).toBeVisible();
+
+    await page.screenshot({ path: path.join(evidenceDir, "step-p6-4-goals-page.png") });
+
+    // --- STEP 8: Verify Dashboard Cards (/dashboard) ---
+    await page.goto("/dashboard");
+    await page.waitForLoadState("networkidle");
+
+    await expect(page.locator("text=Portfolio Risk Profile")).toBeVisible();
+    await expect(page.locator("text=Financial Goals Progress")).toBeVisible();
+    await expect(page.locator("text=Dream Home 2027")).toBeVisible();
+
+    await page.screenshot({ path: path.join(evidenceDir, "step-p6-5-dashboard-risk-goals.png") });
+  });
+});

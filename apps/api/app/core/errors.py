@@ -370,6 +370,65 @@ class ImportNothingToImportError(ConflictError):
         super().__init__(message=message, code="IMPORT_NOTHING_TO_IMPORT", details=details)
 
 
+# --- Rebalance & Goals Domain Errors (Phase 6) ---
+
+
+class RebalanceNoTargetsError(ConflictError):
+    """Portfolio has no target allocations set (HTTP 409)."""
+
+    def __init__(
+        self, message: str = "Portfolio has no target allocations set", details: Any = None
+    ) -> None:
+        super().__init__(message=message, code="REBALANCE_NO_TARGETS", details=details)
+
+
+class RebalanceNoHoldingsError(ConflictError):
+    """Portfolio has no open holdings to rebalance (HTTP 409)."""
+
+    def __init__(
+        self, message: str = "Portfolio has no open holdings", details: Any = None
+    ) -> None:
+        super().__init__(message=message, code="REBALANCE_NO_HOLDINGS", details=details)
+
+
+class RebalanceRunNotFoundError(NotFoundError):
+    """Rebalance run not found for portfolio (HTTP 404)."""
+
+    def __init__(self, message: str = "Rebalance run not found", details: Any = None) -> None:
+        super().__init__(message=message, details=details)
+        self.code = "REBALANCE_RUN_NOT_FOUND"
+
+
+class GoalNotFoundError(NotFoundError):
+    """Goal not found (HTTP 404)."""
+
+    def __init__(self, message: str = "Goal not found", details: Any = None) -> None:
+        super().__init__(message=message, details=details)
+        self.code = "GOAL_NOT_FOUND"
+
+
+class GoalLimitReachedError(ConflictError):
+    """User has reached the maximum allowed goals limit (HTTP 409)."""
+
+    def __init__(
+        self, message: str = "Maximum number of goals reached", details: Any = None
+    ) -> None:
+        super().__init__(message=message, code="GOAL_LIMIT_REACHED", details=details)
+
+
+class GoalInvalidDateError(ValidationError):
+    """Target date is invalid (must be in the future and <= 60 years) (HTTP 422)."""
+
+    def __init__(
+        self,
+        message: str = "Target date must be in the future and within 60 years",
+        details: Any = None,
+    ) -> None:
+        super().__init__(message=message, details=details)
+        self.code = "GOAL_INVALID_DATE"
+
+
+
 def register_error_handlers(app: FastAPI) -> None:
     """Register custom exception handlers on the FastAPI application."""
 

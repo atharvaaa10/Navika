@@ -1,0 +1,35 @@
+{
+  "id": null,
+  "name": "House Down Payment",
+  "target_amount": "250000.00",
+  "target_date": "2027-11-24",
+  "months_remaining": 12,
+  "status": "off_track",
+  "inputs": {
+    "manual_current_value": "100000.00",
+    "linked_portfolios_value": "0.00",
+    "current_value": "100000.00",
+    "manual_monthly_sip": "10000.00",
+    "linked_sips_monthly": "0.00",
+    "monthly_sip": "10000.00"
+  },
+  "projection": {
+    "assumed_annual_return_pct": "12.00",
+    "projected_value": "240775.78",
+    "shortfall": "9224.22",
+    "required_sip": "10720.12",
+    "additional_monthly_needed": "720.12",
+    "progress_pct": "40.00"
+  },
+  "linked_portfolios": [],
+  "linked_sips": [],
+  "flags": {
+    "fallback_positions": 0,
+    "stale_positions": 0,
+    "shares_portfolios": false,
+    "has_step_up_sips": false
+  },
+  "as_of": "2026-11-24",
+  "disclaimer": "For educational and informational purposes only. Not investment advice. Projections do not account for taxes, exit loads, or market volatility.",
+  "created_at": null
+}

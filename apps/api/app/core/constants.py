@@ -62,3 +62,46 @@ NAV_STALE_DAYS: int = 7
 TOP_HOLDINGS_LIMIT: int = 10
 MAX_SERIES_POINTS: int = 400
 VALUATION_REQUESTS_PER_MIN: int = 120
+
+# Rebalancing (Phase 6)
+DRIFT_DIVISOR: Decimal = Decimal("2")
+REBALANCE_MIN_AMOUNT: Decimal = Decimal("500.00")
+REBALANCE_MIN_CLASS_DRIFT_PCT: Decimal = Decimal("1.00")
+MAX_REBALANCE_RUNS_PER_PORTFOLIO: int = 100
+
+# Risk Score (Phase 6)
+RISK_WEIGHT_EQUITY: int = 40
+RISK_WEIGHT_SMALL_CAP: int = 25
+RISK_WEIGHT_CONCENTRATION: int = 20
+RISK_WEIGHT_VOLATILITY: int = 15
+assert (
+    RISK_WEIGHT_EQUITY + RISK_WEIGHT_SMALL_CAP + RISK_WEIGHT_CONCENTRATION + RISK_WEIGHT_VOLATILITY
+    == 100
+), "Risk weights must sum to 100"
+
+RISK_AGGRESSIVE_MIN: int = 67
+RISK_MODERATE_MIN: int = 34
+
+CONCENTRATION_BANDS: tuple[tuple[Decimal, int], ...] = (
+    (Decimal("50.00"), 20),
+    (Decimal("35.00"), 13),
+    (Decimal("20.00"), 7),
+    (Decimal("0.00"), 0),
+)
+
+# Goals (Phase 6)
+GOAL_ANNUAL_RETURN_PCT: Decimal = Decimal("12")
+GOAL_SIP_AT_PERIOD_START: bool = True
+GOAL_MAX_YEARS: int = 60
+MAX_GOALS_PER_USER: int = 50
+GOAL_MAX_LINKS: int = 20
+GOAL_MIN_AMOUNT: Decimal = Decimal("1.00")
+GOAL_MAX_AMOUNT: Decimal = Decimal("1000000000.00")
+
+# Shared Phase 6 Analytics Limit and Disclaimer
+ANALYTICS_REQUESTS_PER_MIN: int = 120
+DISCLAIMER: str = (
+    "For educational and informational purposes only. "
+    "Not investment advice. Projections do not account for taxes, exit loads, or market volatility."
+)
+

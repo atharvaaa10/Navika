@@ -832,6 +832,305 @@ def generate_fixtures() -> dict[str, Any]:
         ],
     }
 
+    # ---------------------------------------------------------
+    # Phase 6: Rebalancing, Risk Scoring, and Goals Fixtures
+    # ---------------------------------------------------------
+    disclaimer_text = (
+        "For educational and informational purposes only. "
+        "Not investment advice. Projections do not account for taxes, exit loads, or market volatility."
+    )
+    risk_methodology_note = (
+        "The 4-factor risk score is calculated at the category level and is approximate. "
+        "It evaluates asset class equity exposure, small-cap concentration, single-fund concentration, "
+        "and category-level historical volatility. It is not based on individual portfolio holdings "
+        "or securities and does not constitute investment advice."
+    )
+
+    rebalance_data = {
+        "portfolio_id": portfolio_id,
+        "as_of": "2026-11-24",
+        "total_value": "100000.00",
+        "drift_score": "5.0000",
+        "reason": None,
+        "thresholds": {
+            "min_amount": "500.00",
+            "min_class_drift_pct": "1.00",
+        },
+        "rows": [
+            {
+                "asset_class": "equity",
+                "has_target": True,
+                "current_value": "70000.00",
+                "current_pct": "70.00",
+                "target_pct": "60.00",
+                "target_value": "60000.00",
+                "difference": "-10000.00",
+                "class_drift": "10.00",
+                "action": "sell",
+                "amount": "10000.00",
+            },
+            {
+                "asset_class": "debt",
+                "has_target": True,
+                "current_value": "20000.00",
+                "current_pct": "20.00",
+                "target_pct": "30.00",
+                "target_value": "30000.00",
+                "difference": "10000.00",
+                "class_drift": "10.00",
+                "action": "buy",
+                "amount": "10000.00",
+            },
+            {
+                "asset_class": "gold",
+                "has_target": True,
+                "current_value": "10000.00",
+                "current_pct": "10.00",
+                "target_pct": "10.00",
+                "target_value": "10000.00",
+                "difference": "0.00",
+                "class_drift": "0.00",
+                "action": "hold",
+                "amount": None,
+            },
+        ],
+        "suggestions": [
+            {
+                "asset_class": "equity",
+                "action": "sell",
+                "amount": "10000.00",
+                "reason": "Target 60.00% vs current 70.00%",
+            },
+            {
+                "asset_class": "debt",
+                "action": "buy",
+                "amount": "10000.00",
+                "reason": "Target 30.00% vs current 20.00%",
+            },
+        ],
+        "flags": {
+            "fallback_positions": 0,
+            "stale_positions": 0,
+        },
+        "methodology_version": 1,
+        "disclaimer": disclaimer_text,
+    }
+
+    rebalance_no_targets = {
+        "portfolio_id": portfolio_id,
+        "as_of": "2026-11-24",
+        "total_value": "0.00",
+        "drift_score": None,
+        "reason": "NO_TARGETS",
+        "thresholds": {
+            "min_amount": "500.00",
+            "min_class_drift_pct": "1.00",
+        },
+        "rows": [],
+        "suggestions": [],
+        "flags": {
+            "fallback_positions": 0,
+            "stale_positions": 0,
+        },
+        "methodology_version": 1,
+        "disclaimer": disclaimer_text,
+    }
+
+    rebalance_no_holdings = {
+        "portfolio_id": portfolio_id,
+        "as_of": "2026-11-24",
+        "total_value": "0.00",
+        "drift_score": None,
+        "reason": "NO_HOLDINGS",
+        "thresholds": {
+            "min_amount": "500.00",
+            "min_class_drift_pct": "1.00",
+        },
+        "rows": [],
+        "suggestions": [],
+        "flags": {
+            "fallback_positions": 0,
+            "stale_positions": 0,
+        },
+        "methodology_version": 1,
+        "disclaimer": disclaimer_text,
+    }
+
+    run_summary_item = {
+        "id": "44444444-4444-4444-4444-444444444441",
+        "portfolio_id": portfolio_id,
+        "created_at": "2026-11-24T10:00:00Z",
+        "as_of": "2026-11-24",
+        "total_value": "100000.00",
+        "drift_score": "5.0000",
+        "suggestions_count": 2,
+        "methodology_version": 1,
+    }
+
+    rebalance_runs_list = {
+        "items": [run_summary_item],
+        "has_more": False,
+    }
+
+    rebalance_run_detail = {
+        **run_summary_item,
+        "snapshot": rebalance_data,
+    }
+
+    risk_data = {
+        "scope": "portfolio",
+        "portfolio_id": portfolio_id,
+        "as_of": "2026-11-24",
+        "score": 48,
+        "label": "Moderate",
+        "reason": None,
+        "total_value": "100000.00",
+        "factors": [
+            {
+                "key": "equity",
+                "score": "24.00",
+                "max": 40,
+                "detail": {"share_pct": "60.00"},
+                "explanation": "Effective equity exposure of 60.00% contributes 24.00 points.",
+            },
+            {
+                "key": "small_cap",
+                "score": "5.00",
+                "max": 25,
+                "detail": {"share_pct": "20.00"},
+                "explanation": "Small-cap equity allocation of 20.00% contributes 5.00 points.",
+            },
+            {
+                "key": "concentration",
+                "score": "13.00",
+                "max": 20,
+                "detail": {"share_pct": "40.00"},
+                "explanation": "Largest single fund accounts for 40.00% of portfolio (13 points).",
+            },
+            {
+                "key": "volatility",
+                "score": "5.90",
+                "max": 15,
+                "detail": {"points": "5.90"},
+                "explanation": "Weighted category volatility score is 5.90 out of 15.",
+            },
+        ],
+        "largest_holding": {
+            "scheme_code": 122639,
+            "name": "Parag Parikh Flexi Cap Fund",
+            "share_pct": "40.00",
+        },
+        "flags": {
+            "fallback_positions": 0,
+            "stale_positions": 0,
+            "hybrid_equity_estimated": False,
+        },
+        "methodology_version": 1,
+        "methodology_note": risk_methodology_note,
+        "disclaimer": disclaimer_text,
+    }
+
+    risk_summary_data = {
+        "overall": risk_data,
+        "portfolios": [
+            {
+                "portfolio_id": portfolio_id,
+                "portfolio_name": "Retirement",
+                "score": 48,
+                "label": "Moderate",
+                "reason": None,
+                "total_value": "100000.00",
+            }
+        ],
+        "as_of": "2026-11-24",
+    }
+
+    risk_with_reason = {
+        "scope": "portfolio",
+        "portfolio_id": portfolio_id,
+        "as_of": "2026-11-24",
+        "score": None,
+        "label": None,
+        "reason": "NO_HOLDINGS",
+        "total_value": "0.00",
+        "factors": [],
+        "largest_holding": None,
+        "flags": {
+            "fallback_positions": 0,
+            "stale_positions": 0,
+            "hybrid_equity_estimated": False,
+        },
+        "methodology_version": 1,
+        "methodology_note": risk_methodology_note,
+        "disclaimer": disclaimer_text,
+    }
+
+    goal_detail_data = {
+        "id": "55555555-5555-5555-5555-555555555551",
+        "name": "House Down Payment",
+        "target_amount": "250000.00",
+        "target_date": "2027-11-24",
+        "months_remaining": 12,
+        "status": "off_track",
+        "inputs": {
+            "manual_current_value": "100000.00",
+            "linked_portfolios_value": "0.00",
+            "current_value": "100000.00",
+            "manual_monthly_sip": "10000.00",
+            "linked_sips_monthly": "0.00",
+            "monthly_sip": "10000.00",
+        },
+        "projection": {
+            "assumed_annual_return_pct": "12.00",
+            "projected_value": "240775.78",
+            "shortfall": "9224.22",
+            "required_sip": "10720.12",
+            "additional_monthly_needed": "720.12",
+            "progress_pct": "40.00",
+        },
+        "linked_portfolios": [],
+        "linked_sips": [],
+        "flags": {
+            "fallback_positions": 0,
+            "stale_positions": 0,
+            "shares_portfolios": False,
+            "has_step_up_sips": False,
+        },
+        "as_of": "2026-11-24",
+        "disclaimer": disclaimer_text,
+        "created_at": "2026-11-24T00:00:00Z",
+    }
+
+    goal_preview_data = {
+        **goal_detail_data,
+        "id": None,
+        "created_at": None,
+    }
+
+    goals_list_data = [goal_detail_data]
+
+    # Error fixtures (Phase 6)
+    error_rebalance_no_targets = {
+        "code": "REBALANCE_NO_TARGETS",
+        "message": "Portfolio has no target allocations set",
+    }
+    error_rebalance_no_holdings = {
+        "code": "REBALANCE_NO_HOLDINGS",
+        "message": "Portfolio has no open holdings",
+    }
+    error_goal_invalid_date = {
+        "code": "GOAL_INVALID_DATE",
+        "message": "Target date must be in the future and within 60 years",
+    }
+    error_goal_limit_reached = {
+        "code": "GOAL_LIMIT_REACHED",
+        "message": "Maximum number of goals reached",
+    }
+    error_goal_not_found = {
+        "code": "GOAL_NOT_FOUND",
+        "message": "Goal not found",
+    }
+
     fixtures = {
         "targets.json": targets_data,
         "portfolio-detail.json": portfolio_detail_data,
@@ -872,7 +1171,24 @@ def generate_fixtures() -> dict[str, Any]:
         "valuation-with-ambiguous-xirr.json": valuation_with_ambiguous_xirr,
         "valuation-summary.json": valuation_summary_data,
         "value-series.json": value_series_data,
+        "rebalance-response.json": rebalance_data,
+        "rebalance-no-targets.json": rebalance_no_targets,
+        "rebalance-no-holdings.json": rebalance_no_holdings,
+        "rebalance-runs-list.json": rebalance_runs_list,
+        "rebalance-run-detail.json": rebalance_run_detail,
+        "risk-response.json": risk_data,
+        "risk-summary.json": risk_summary_data,
+        "risk-with-reason.json": risk_with_reason,
+        "goals-list.json": goals_list_data,
+        "goal-detail.json": goal_detail_data,
+        "goal-preview.json": goal_preview_data,
+        "error-rebalance-no-targets.json": error_rebalance_no_targets,
+        "error-rebalance-no-holdings.json": error_rebalance_no_holdings,
+        "error-goal-invalid-date.json": error_goal_invalid_date,
+        "error-goal-limit-reached.json": error_goal_limit_reached,
+        "error-goal-not-found.json": error_goal_not_found,
     }
+
 
     for filename, content in fixtures.items():
         filepath = FIXTURE_DIR / filename

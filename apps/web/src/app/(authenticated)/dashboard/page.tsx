@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { AlertCircle, ArrowRight, RefreshCw } from "lucide-react";
+import { AlertCircle, ArrowRight, RefreshCw, ShieldAlert, Target } from "lucide-react";
 
 import { AuthGate } from "@/components/auth/auth-gate";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -24,13 +24,22 @@ import {
 } from "@/components/valuation/valuation-cards";
 import { ValueSeriesChart } from "@/components/valuation/value-series-chart";
 import { formatDate, formatInr, formatSignedGain, formatUnits } from "@/lib/format";
-import type { ValuationSummaryResponse } from "@/lib/schemas/contract";
+import { listGoals } from "@/lib/goals-api";
+import { getRiskSummary } from "@/lib/risk-api";
+import type { GoalResponse, RiskSummaryResponse, ValuationSummaryResponse } from "@/lib/schemas/contract";
 import { getValuationSummary } from "@/lib/valuation-api";
 
 function DashboardContent() {
   const [data, setData] = React.useState<ValuationSummaryResponse | null>(null);
+  const [riskData, setRiskData] = React.useState<RiskSummaryResponse | null>(null);
+  const [goalsData, setGoalsData] = React.useState<GoalResponse[] | null>(null);
   const [loading, setLoading] = React.useState<boolean>(true);
   const [error, setError] = React.useState<string | null>(null);
+
+  const [riskLoading, setRiskLoading] = React.useState<boolean>(true);
+  const [riskError, setRiskError] = React.useState<string | null>(null);
+  const [goalsLoading, setGoalsLoading] = React.useState<boolean>(true);
+  const [goalsError, setGoalsError] = React.useState<string | null>(null);
 
   const fetchSummary = React.useCallback(async () => {
     setLoading(true);
@@ -43,7 +52,24 @@ function DashboardContent() {
     } finally {
       setLoading(false);
     }
+
+    // Load risk in parallel
+    setRiskLoading(true);
+    setRiskError(null);
+    getRiskSummary()
+      .then((r) => setRiskData(r))
+      .catch((err) => setRiskError(err?.message || "Failed to load risk"))
+      .finally(() => setRiskLoading(false));
+
+    // Load goals in parallel
+    setGoalsLoading(true);
+    setGoalsError(null);
+    listGoals()
+      .then((g) => setGoalsData(g))
+      .catch((err) => setGoalsError(err?.message || "Failed to load goals"))
+      .finally(() => setGoalsLoading(false));
   }, []);
+
 
   React.useEffect(() => {
     fetchSummary();
@@ -169,6 +195,90 @@ function DashboardContent() {
 
       {/* 1. Summary Cards */}
       <ValuationCards totals={data.totals} />
+
+      {/* 1b. Risk Profile & Financial Goals Overview */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {/* Risk Card */}
+        <Card>
+          <CardHeader className="pb-2">
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                <ShieldAlert className="h-4 w-4 text-muted-foreground" />
+                Overall Risk Profile
+              </CardTitle>
+              <Button variant="ghost" size="sm" asChild className="h-7 text-xs">
+                <Link href="/risk">
+                  View Analysis <ArrowRight className="ml-1 h-3 w-3" />
+                </Link>
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent>
+            {riskLoading ? (
+              <div className="h-8 w-32 animate-pulse rounded bg-muted" />
+            ) : riskError ? (
+              <div className="text-xs text-muted-foreground">Unable to load risk profile</div>
+            ) : riskData?.overall.score !== null && riskData?.overall.score !== undefined ? (
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="text-2xl font-bold font-mono">{riskData.overall.score}</span>
+                  <span className="text-xs text-muted-foreground">/ 100</span>
+                  <Badge variant="outline" className="ml-1 font-semibold">
+                    {riskData.overall.label}
+                  </Badge>
+                </div>
+                <span className="text-xs text-muted-foreground">4-factor model</span>
+              </div>
+            ) : (
+              <div className="text-xs text-muted-foreground">No open holdings to evaluate</div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Goals Card */}
+        <Card>
+          <CardHeader className="pb-2">
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                <Target className="h-4 w-4 text-muted-foreground" />
+                Financial Goals
+              </CardTitle>
+              <Button variant="ghost" size="sm" asChild className="h-7 text-xs">
+                <Link href="/goals">
+                  Manage Goals <ArrowRight className="ml-1 h-3 w-3" />
+                </Link>
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent>
+            {goalsLoading ? (
+              <div className="h-8 w-32 animate-pulse rounded bg-muted" />
+            ) : goalsError ? (
+              <div className="text-xs text-muted-foreground">Unable to load goals</div>
+            ) : goalsData && goalsData.length > 0 ? (
+              <div className="flex items-center justify-between">
+                <div className="text-sm font-medium">
+                  <span className="font-bold text-lg font-mono text-emerald-600 dark:text-emerald-400">
+                    {goalsData.filter((g) => g.status === "on_track" || g.status === "achieved").length}
+                  </span>{" "}
+                  on track out of{" "}
+                  <span className="font-bold text-lg font-mono">{goalsData.length}</span> goal{goalsData.length === 1 ? "" : "s"}
+                </div>
+                <Badge variant="outline" className="text-xs">
+                  Fixed 12% model
+                </Badge>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span>No financial goals set yet.</span>
+                <Button variant="link" size="sm" asChild className="p-0 h-auto text-xs">
+                  <Link href="/goals">Create first goal</Link>
+                </Button>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
 
       {/* 2. Charts Row: Allocation Donut & Value-over-time */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
