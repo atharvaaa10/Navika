@@ -117,7 +117,7 @@ class GoalRepository:
         """Delete goal ensuring user ownership."""
         stmt = delete(Goal).where(Goal.id == goal_id, Goal.user_id == user_id)
         result = await self.session.execute(stmt)
-        return (result.rowcount or 0) > 0
+        return int(getattr(result, "rowcount", 0) or 0) > 0
 
     async def get_goal_links_batch(
         self, goal_ids: list[UUID]

@@ -1,6 +1,7 @@
 """Pydantic schemas for 4-factor risk scoring at portfolio and cross-portfolio scopes."""
 
 from typing import Any
+
 from pydantic import BaseModel, ConfigDict
 
 

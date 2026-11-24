@@ -62,6 +62,12 @@ export function NavHeader() {
               >
                 Goals
               </Link>
+              <Link
+                href="/assistant"
+                className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+              >
+                Assistant
+              </Link>
               <span className="hidden text-xs text-muted-foreground sm:inline-block">
                 {user.email}
               </span>

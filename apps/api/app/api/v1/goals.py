@@ -1,6 +1,7 @@
 """REST API router for financial goals, future-value projections, and portfolio/SIP linking."""
 
 import datetime as dt
+from typing import Any
 from uuid import UUID
 
 import redis.asyncio as redis_async
@@ -49,7 +50,7 @@ async def _enforce_analytics_rate_limit(
         )
 
 
-def _serialize_goal_response(data: dict) -> GoalResponse:
+def _serialize_goal_response(data: dict[str, Any]) -> GoalResponse:
     return GoalResponse(
         id=str(data["id"]) if data.get("id") else None,
         name=data["name"],

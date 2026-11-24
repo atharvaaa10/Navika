@@ -1,0 +1,4 @@
+{
+  "code": "ASSISTANT_BUDGET_EXCEEDED",
+  "message": "Daily assistant token budget exceeded"
+}

@@ -16,20 +16,17 @@ Covers:
 - Rate limiting: ANALYTICS_REQUESTS_PER_MIN
 """
 
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, timedelta
 from decimal import Decimal
-from typing import Any
-from uuid import uuid4
 
 import pytest
 from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_clock
 from app.core.synthetic_funds import SYNTHETIC_PPFC
 from app.models.fund import Fund
-from app.models.goal import Goal, GoalPortfolio, GoalSip
+from app.models.goal import Goal
 
 
 async def _get_auth_headers(
@@ -90,9 +87,7 @@ async def _create_sip(
 
 
 @pytest.mark.asyncio
-async def test_goal_crud_and_preview(
-    client: AsyncClient, test_session: AsyncSession
-) -> None:
+async def test_goal_crud_and_preview(client: AsyncClient, test_session: AsyncSession) -> None:
     """Full lifecycle: preview -> create -> list -> get -> update -> delete."""
     headers = await _get_auth_headers(client, "goal_crud@example.com")
     port_id = await _create_portfolio(client, headers)
@@ -211,11 +206,12 @@ async def test_goal_validation_and_invalid_date(
 
 
 @pytest.mark.asyncio
-async def test_goal_limit_reached(
-    client: AsyncClient, test_session: AsyncSession
-) -> None:
+async def test_goal_limit_reached(client: AsyncClient, test_session: AsyncSession) -> None:
     """Enforce MAX_GOALS_PER_USER=50 with 409 GOAL_LIMIT_REACHED."""
-    reg = await client.post("/api/v1/auth/register", json={"email": "goal_limit_check@example.com", "password": "Password123!"})
+    reg = await client.post(
+        "/api/v1/auth/register",
+        json={"email": "goal_limit_check@example.com", "password": "Password123!"},
+    )
     token = reg.json()["data"]["access_token"]
     h = {"Authorization": f"Bearer {token}"}
 

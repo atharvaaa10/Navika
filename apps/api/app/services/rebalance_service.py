@@ -10,12 +10,6 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.constants import (
-    DISCLAIMER,
-    MAX_REBALANCE_RUNS_PER_PORTFOLIO,
-    REBALANCE_MIN_AMOUNT,
-    REBALANCE_MIN_CLASS_DRIFT_PCT,
-)
 from app.core.errors import (
     PortfolioNotFoundError,
     RebalanceNoHoldingsError,
@@ -27,7 +21,6 @@ from app.models.rebalance_run import RebalanceRun
 from app.repositories.portfolios import PortfolioRepository
 from app.repositories.rebalance_runs import RebalanceRunRepository
 from app.services.rebalance import (
-    REBALANCE_METHODOLOGY_VERSION,
     RebalanceFlags,
     RebalancePlanResult,
     allocate,
@@ -97,9 +90,7 @@ class RebalanceService:
         as_of = date.fromisoformat(val_resp.as_of) if val_resp.as_of else None
         return plan, as_of
 
-    async def save_rebalance_run(
-        self, portfolio_id: UUID, user_id: UUID
-    ) -> RebalanceRun:
+    async def save_rebalance_run(self, portfolio_id: UUID, user_id: UUID) -> RebalanceRun:
         """Lock portfolio row, compute rebalance plan, and save historical snapshot."""
         # Row-lock portfolio to prevent concurrent saves
         stmt = (
@@ -180,9 +171,7 @@ class RebalanceService:
             raise PortfolioNotFoundError("Portfolio not found")
         return await self.repo.list_runs(portfolio_id, limit=limit, offset=offset)
 
-    async def get_run(
-        self, portfolio_id: UUID, user_id: UUID, run_id: UUID
-    ) -> RebalanceRun:
+    async def get_run(self, portfolio_id: UUID, user_id: UUID, run_id: UUID) -> RebalanceRun:
         """Fetch single historical rebalance run."""
         portfolio = await PortfolioRepository.get_by_id(self.session, portfolio_id, user_id)
         if not portfolio:
@@ -192,9 +181,7 @@ class RebalanceService:
             raise RebalanceRunNotFoundError("Rebalance run not found")
         return run
 
-    async def delete_run(
-        self, portfolio_id: UUID, user_id: UUID, run_id: UUID
-    ) -> None:
+    async def delete_run(self, portfolio_id: UUID, user_id: UUID, run_id: UUID) -> None:
         """Delete historical rebalance run."""
         portfolio = await PortfolioRepository.get_by_id(self.session, portfolio_id, user_id)
         if not portfolio:

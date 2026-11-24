@@ -1,7 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import * as fs from "fs";
 import * as path from "path";
-import Decimal from "decimal.js";
 
 const evidenceDir = "E:\\USER\\Projects\\_evidence\\e2e";
 if (!fs.existsSync(evidenceDir)) {
@@ -41,7 +40,6 @@ function attachErrorGuards(page: Page) {
 test.describe("Phase 6 Rebalance, Risk Score, and Goals Flow", () => {
   test("rebalance suggestions, saved run history, 4-factor risk scoring, and goals projection", async ({
     page,
-    request,
   }) => {
     attachErrorGuards(page);
 
@@ -82,6 +80,7 @@ test.describe("Phase 6 Rebalance, Risk Score, and Goals Flow", () => {
     // Extract portfolio ID from URL
     const urlParts = page.url().split("/");
     const portfolioId = urlParts[urlParts.length - 1];
+    void portfolioId;
 
     // --- STEP 3: Set Target Allocations (Equity 50%, Debt 50%) ---
     await page.click('button:has-text("Initialize Default (60/30/10)")');
@@ -183,7 +182,7 @@ test.describe("Phase 6 Rebalance, Risk Score, and Goals Flow", () => {
 
     const targetDate = new Date();
     targetDate.setFullYear(targetDate.getFullYear() + 1);
-    const dateStr = targetDate.toISOString().split("T")[0];
+    const dateStr = targetDate.toISOString().split("T")[0] || "";
     await page.fill("#goal-target-date", dateStr);
 
     await page.fill("#goal-manual-current", "100000");

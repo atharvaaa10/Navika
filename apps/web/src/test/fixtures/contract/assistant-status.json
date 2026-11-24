@@ -1,0 +1,8 @@
+{
+  "configured": true,
+  "provider": "fake",
+  "model": "gpt-4o-mini",
+  "daily_budget_tokens": 200000,
+  "daily_used_tokens": 1500,
+  "daily_remaining_tokens": 198500
+}

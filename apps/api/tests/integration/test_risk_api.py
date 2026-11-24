@@ -11,15 +11,12 @@ Covers:
 """
 
 from decimal import Decimal
-from typing import Any
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.synthetic_funds import SYNTHETIC_PPFC, SYNTHETIC_VALUATION_FUND
-from app.models.fund import Fund
+from app.core.synthetic_funds import SYNTHETIC_PPFC
 
 
 async def _get_auth_headers(
@@ -68,9 +65,7 @@ async def _record_transaction(
 
 
 @pytest.mark.asyncio
-async def test_risk_portfolio_no_holdings(
-    client: AsyncClient, test_session: AsyncSession
-) -> None:
+async def test_risk_portfolio_no_holdings(client: AsyncClient, test_session: AsyncSession) -> None:
     """Empty portfolio returns 200 with reason NO_HOLDINGS and score null."""
     headers = await _get_auth_headers(client, "risk_empty@example.com")
     port_id = await _create_portfolio(client, headers)
@@ -99,7 +94,15 @@ async def test_risk_portfolio_with_holdings(
     port_id = await _create_portfolio(client, headers)
 
     await _record_transaction(
-        client, headers, port_id, SYNTHETIC_PPFC.scheme_code, "buy", "100.0000", "100.00", "2025-01-01", "10000.00"
+        client,
+        headers,
+        port_id,
+        SYNTHETIC_PPFC.scheme_code,
+        "buy",
+        "100.0000",
+        "100.00",
+        "2025-01-01",
+        "10000.00",
     )
 
     res = await client.get(f"/api/v1/portfolios/{port_id}/risk", headers=headers)
@@ -132,10 +135,26 @@ async def test_risk_summary_cross_portfolio(
     port2 = await _create_portfolio(client, headers, "Port 2")
 
     await _record_transaction(
-        client, headers, port1, SYNTHETIC_PPFC.scheme_code, "buy", "50.0000", "100.00", "2025-01-01", "5000.00"
+        client,
+        headers,
+        port1,
+        SYNTHETIC_PPFC.scheme_code,
+        "buy",
+        "50.0000",
+        "100.00",
+        "2025-01-01",
+        "5000.00",
     )
     await _record_transaction(
-        client, headers, port2, SYNTHETIC_PPFC.scheme_code, "buy", "50.0000", "100.00", "2025-01-01", "5000.00"
+        client,
+        headers,
+        port2,
+        SYNTHETIC_PPFC.scheme_code,
+        "buy",
+        "50.0000",
+        "100.00",
+        "2025-01-01",
+        "5000.00",
     )
 
     res = await client.get("/api/v1/risk/summary", headers=headers)
@@ -154,9 +173,7 @@ async def test_risk_summary_cross_portfolio(
 
 
 @pytest.mark.asyncio
-async def test_risk_ownership_and_auth(
-    client: AsyncClient, test_session: AsyncSession
-) -> None:
+async def test_risk_ownership_and_auth(client: AsyncClient, test_session: AsyncSession) -> None:
     """User B cannot access User A's portfolio risk (404), unauthenticated gets 401."""
     headers_a = await _get_auth_headers(client, "risk_user_a@example.com")
     headers_b = await _get_auth_headers(client, "risk_user_b@example.com")

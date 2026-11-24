@@ -3,7 +3,11 @@
 import uuid
 from collections.abc import AsyncGenerator
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
+
+if TYPE_CHECKING:
+    from app.ai.llm import LLMClient
+    from app.services.assistant_service import AssistantService
 
 import redis.asyncio as redis_async
 from fastapi import Depends, Request
@@ -98,3 +102,37 @@ async def get_current_user(
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+def get_llm_client() -> "LLMClient":
+    """Provide configured LLM client instance (FakeClient or OpenAICompatClient)."""
+    settings = get_settings()
+    if settings.llm_provider == "fake":
+        from app.ai.fake import FakeClient
+
+        return FakeClient()
+    if settings.llm_provider == "openai_compat":
+        from app.ai.openai_compat import OpenAICompatClient
+
+        return OpenAICompatClient(
+            base_url=settings.llm_base_url or "http://localhost:11434/v1",
+            api_key=settings.llm_api_key or "sk-local-dev-mock",
+            model=settings.llm_model,
+        )
+    from app.core.errors import AssistantNotConfiguredError
+
+    raise AssistantNotConfiguredError("AI assistant provider is not configured.")
+
+
+def get_assistant_service(
+    redis_client: Annotated[redis_async.Redis, Depends(get_redis_client)],
+) -> "AssistantService":
+    """Provide configured AssistantService instance."""
+    from app.core.db import get_session_factory
+    from app.services.assistant_service import AssistantService
+
+    return AssistantService(
+        session_factory=get_session_factory(),
+        redis_client=redis_client,
+        settings=get_settings(),
+    )

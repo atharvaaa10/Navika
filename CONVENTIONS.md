@@ -277,6 +277,42 @@ All API responses must strictly follow the standard envelope:
   - `GOAL_LIMIT_REACHED` (HTTP 422): User has reached the 50 goal ceiling.
   - `GOAL_INVALID_DATE` (HTTP 422): Target date is in the past, today, or more than 60 years in the future.
 
+## 18. AI Assistant Architecture & Invariants
+- **Architectural Reference**:
+  - Full design and tool specifications are in [docs/assistant.md](docs/assistant.md).
+- **Read-Only Invariant**:
+  - All tools in `apps/api/app/ai/tools/` must define `read_only = True`. No tool may create, update, or delete state.
+- **User Security Boundary**:
+  - The LLM never sees or specifies a `user_id` argument. User identity is strictly provided by the trusted HTTP JWT context (`ToolContext.user_id`).
+- **Privacy Boundary**:
+  - Transaction `notes` are strictly scrubbed and excluded from tool return payloads.
+- **Provider Neutrality**:
+  - The assistant communicates through the generic `LLMClient` protocol (`apps/api/app/ai/llm.py`).
+  - Network LLMs use standard OpenAI-compatible endpoints via `httpx` (`OpenAICompatClient`), supporting local Ollama or vLLM setups with zero proprietary dependencies.
+  - Test suites and local development use the deterministic `FakeClient`.
+- **Numeric Grounding Guardrail**:
+  - Every assistant turn runs `find_ungrounded_numbers` against tool execution results and user message.
+  - Any financial number in the assistant response not present in inputs/results yields an advisory warning chip.
+- **Presentation Invariants**:
+  - Responses are rendered strictly as plain text preserving whitespace (`whitespace-pre-wrap`).
+  - Absolutely zero `dangerouslySetInnerHTML` or raw HTML rendering is permitted.
+  - A permanent educational disclaimer is displayed on the chat interface and in API responses.
+- **Rate Limits & Budgets**:
+  - Rate limited to 10 messages/min (`ASSISTANT_MESSAGES_PER_MIN`) and 5 goal parses/min (`GOAL_PARSE_PER_MIN`).
+  - Daily token quota is 200,000 tokens per user (`ASSISTANT_DAILY_TOKEN_BUDGET`).
+  - Maximum 6 tool iterations per turn (`ASSISTANT_MAX_TOOL_ITERATIONS`).
+  - Tool result outputs truncated at 12,000 characters (`TOOL_RESULT_MAX_CHARS`).
+- **Error Codes**:
+  - `ASSISTANT_NOT_CONFIGURED` (HTTP 503): No LLM client configured.
+  - `ASSISTANT_UNAVAILABLE` (HTTP 502): Upstream LLM provider request failed or timed out.
+  - `ASSISTANT_BUDGET_EXCEEDED` (HTTP 429): User exceeded daily token quota.
+  - `ASSISTANT_BUSY` (HTTP 409): Another streaming turn is currently active for this user.
+  - `CONVERSATION_NOT_FOUND` (HTTP 404): Conversation does not exist or belongs to another user.
+  - `CONVERSATION_LIMIT_REACHED` (HTTP 409): User reached maximum 100 conversations.
+  - `CONVERSATION_FULL` (HTTP 409): Conversation reached maximum 200 messages.
+  - `GOAL_PARSE_FAILED` (HTTP 422): Natural-language goal parser could not extract required parameters.
+
+
 
 
 

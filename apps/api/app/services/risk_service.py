@@ -59,7 +59,9 @@ class RiskService:
 
     async def get_risk_summary(self, user_id: UUID) -> dict[str, Any]:
         """Compute aggregate risk score across all user portfolios and per-portfolio breakdowns."""
-        portfolios = await PortfolioRepository.list_by_user(self.session, user_id, load_targets=False)
+        portfolios = await PortfolioRepository.list_by_user(
+            self.session, user_id, load_targets=False
+        )
 
         all_positions: list[RiskInputPosition] = []
         portfolio_summaries: list[dict[str, Any]] = []

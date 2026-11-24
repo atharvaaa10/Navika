@@ -2,13 +2,11 @@
 
 from datetime import date
 from decimal import Decimal
-import pytest
+
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from app.core.constants import GOAL_ANNUAL_RETURN_PCT, GOAL_SIP_AT_PERIOD_START
 from app.services.goal_projection import (
-    GoalProjectionResult,
     derive_goal_status,
     months_remaining,
     project,
@@ -217,7 +215,9 @@ def test_period_start_vs_end_mutation_detection() -> None:
     months=st.integers(min_value=1, max_value=60),
 )
 @settings(max_examples=40)
-def test_hypothesis_monotonicity_in_current_value(c1: Decimal, c2: Decimal, sip: Decimal, months: int) -> None:
+def test_hypothesis_monotonicity_in_current_value(
+    c1: Decimal, c2: Decimal, sip: Decimal, months: int
+) -> None:
     """Hypothesis: Projected value is strictly non-decreasing with respect to current value."""
     res1 = project(c1, sip, Decimal("500000.00"), months)
     res2 = project(c2, sip, Decimal("500000.00"), months)
@@ -231,7 +231,9 @@ def test_hypothesis_monotonicity_in_current_value(c1: Decimal, c2: Decimal, sip:
     months=st.integers(min_value=1, max_value=60),
 )
 @settings(max_examples=40)
-def test_hypothesis_monotonicity_in_sip(current: Decimal, sip1: Decimal, sip2: Decimal, months: int) -> None:
+def test_hypothesis_monotonicity_in_sip(
+    current: Decimal, sip1: Decimal, sip2: Decimal, months: int
+) -> None:
     """Hypothesis: Projected value is strictly non-decreasing with respect to monthly SIP."""
     res1 = project(current, sip1, Decimal("500000.00"), months)
     res2 = project(current, sip2, Decimal("500000.00"), months)

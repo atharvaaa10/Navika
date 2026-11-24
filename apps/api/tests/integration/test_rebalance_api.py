@@ -16,18 +16,16 @@ Covers:
 - Statement count: 1 vs 10 funds
 """
 
-from datetime import UTC, date, datetime
+from datetime import date
 from decimal import Decimal
 from typing import Any
-from uuid import UUID, uuid4
+from uuid import UUID
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import event, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_clock
-from app.core.db import get_engine
 from app.core.synthetic_funds import SYNTHETIC_PPFC, SYNTHETIC_VALUATION_FUND
 from app.models.fund import Fund
 from app.models.rebalance_run import RebalanceRun
@@ -111,9 +109,7 @@ async def _ensure_synthetic_funds(db: AsyncSession) -> None:
 
 
 @pytest.mark.asyncio
-async def test_rebalance_get_no_targets(
-    client: AsyncClient, test_session: AsyncSession
-) -> None:
+async def test_rebalance_get_no_targets(client: AsyncClient, test_session: AsyncSession) -> None:
     """GET /rebalance returns 200 with reason NO_TARGETS when no targets configured."""
     headers = await _get_auth_headers(client, "rebal_no_targets@example.com")
     port_id = await _create_portfolio(client, headers)
@@ -137,9 +133,7 @@ async def test_rebalance_get_no_targets(
 
 
 @pytest.mark.asyncio
-async def test_rebalance_get_no_holdings(
-    client: AsyncClient, test_session: AsyncSession
-) -> None:
+async def test_rebalance_get_no_holdings(client: AsyncClient, test_session: AsyncSession) -> None:
     """GET /rebalance returns 200 with reason NO_HOLDINGS when portfolio has targets but no positions."""
     headers = await _get_auth_headers(client, "rebal_no_holdings@example.com")
     port_id = await _create_portfolio(client, headers)
@@ -147,7 +141,10 @@ async def test_rebalance_get_no_holdings(
         client,
         headers,
         port_id,
-        [{"asset_class": "equity", "target_pct": "60.00"}, {"asset_class": "debt", "target_pct": "40.00"}],
+        [
+            {"asset_class": "equity", "target_pct": "60.00"},
+            {"asset_class": "debt", "target_pct": "40.00"},
+        ],
     )
 
     res = await client.get(f"/api/v1/portfolios/{port_id}/rebalance", headers=headers)
@@ -170,11 +167,22 @@ async def test_rebalance_save_run_and_history(
         client,
         headers,
         port_id,
-        [{"asset_class": "equity", "target_pct": "60.00"}, {"asset_class": "debt", "target_pct": "40.00"}],
+        [
+            {"asset_class": "equity", "target_pct": "60.00"},
+            {"asset_class": "debt", "target_pct": "40.00"},
+        ],
     )
     # Buy 100 units of PPFC (equity) at 100.00
     await _record_transaction(
-        client, headers, port_id, SYNTHETIC_PPFC.scheme_code, "buy", "100.0000", "100.00", "2025-01-01", "10000.00"
+        client,
+        headers,
+        port_id,
+        SYNTHETIC_PPFC.scheme_code,
+        "buy",
+        "100.0000",
+        "100.00",
+        "2025-01-01",
+        "10000.00",
     )
 
     # 1. POST save run
@@ -194,25 +202,29 @@ async def test_rebalance_save_run_and_history(
     assert runs[0]["id"] == run_id
 
     # 3. GET single run
-    get_res = await client.get(f"/api/v1/portfolios/{port_id}/rebalance-runs/{run_id}", headers=headers)
+    get_res = await client.get(
+        f"/api/v1/portfolios/{port_id}/rebalance-runs/{run_id}", headers=headers
+    )
     assert get_res.status_code == 200
     assert get_res.json()["data"]["id"] == run_id
     assert "rows" in get_res.json()["data"]["snapshot"]
 
     # 4. DELETE run
-    del_res = await client.delete(f"/api/v1/portfolios/{port_id}/rebalance-runs/{run_id}", headers=headers)
+    del_res = await client.delete(
+        f"/api/v1/portfolios/{port_id}/rebalance-runs/{run_id}", headers=headers
+    )
     assert del_res.status_code == 200
 
     # 5. Verify deleted
-    get_again = await client.get(f"/api/v1/portfolios/{port_id}/rebalance-runs/{run_id}", headers=headers)
+    get_again = await client.get(
+        f"/api/v1/portfolios/{port_id}/rebalance-runs/{run_id}", headers=headers
+    )
     assert get_again.status_code == 404
     assert get_again.json()["error"]["code"] == "REBALANCE_RUN_NOT_FOUND"
 
 
 @pytest.mark.asyncio
-async def test_rebalance_post_409_errors(
-    client: AsyncClient, test_session: AsyncSession
-) -> None:
+async def test_rebalance_post_409_errors(client: AsyncClient, test_session: AsyncSession) -> None:
     """POST /rebalance-runs returns 409 when no targets or no holdings."""
     headers = await _get_auth_headers(client, "rebal_409@example.com")
     port_id = await _create_portfolio(client, headers)
@@ -248,7 +260,15 @@ async def test_rebalance_history_pruning_at_100(
         [{"asset_class": "equity", "target_pct": "100.00"}],
     )
     await _record_transaction(
-        client, headers, port_id, SYNTHETIC_PPFC.scheme_code, "buy", "10.0000", "100.00", "2025-01-01", "1000.00"
+        client,
+        headers,
+        port_id,
+        SYNTHETIC_PPFC.scheme_code,
+        "buy",
+        "10.0000",
+        "100.00",
+        "2025-01-01",
+        "1000.00",
     )
 
     # Insert 100 runs directly into DB for speed
@@ -267,7 +287,9 @@ async def test_rebalance_history_pruning_at_100(
     await test_session.commit()
 
     # Verify count is 100
-    list_res = await client.get(f"/api/v1/portfolios/{port_id}/rebalance-runs?limit=100", headers=headers)
+    list_res = await client.get(
+        f"/api/v1/portfolios/{port_id}/rebalance-runs?limit=100", headers=headers
+    )
     assert len(list_res.json()["data"]["items"]) == 100
 
     # Save 101st run via API
@@ -275,7 +297,9 @@ async def test_rebalance_history_pruning_at_100(
     assert save_res.status_code == 201
 
     # Verify count remains exactly 100
-    list_after = await client.get(f"/api/v1/portfolios/{port_id}/rebalance-runs?limit=100", headers=headers)
+    list_after = await client.get(
+        f"/api/v1/portfolios/{port_id}/rebalance-runs?limit=100", headers=headers
+    )
     assert len(list_after.json()["data"]["items"]) == 100
 
 

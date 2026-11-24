@@ -48,6 +48,19 @@ import {
   GoalInvalidDateErrorSchema,
   GoalLimitReachedErrorSchema,
   GoalNotFoundErrorSchema,
+  AssistantStatusResponseSchema,
+  ConversationListResponseSchema,
+  ConversationDetailResponseSchema,
+  UsageSummaryResponseSchema,
+  GoalDraftResponseSchema,
+  SSEResultSchema,
+  AssistantNotConfiguredErrorSchema,
+  AssistantBudgetExceededErrorSchema,
+  AssistantBusyErrorSchema,
+  ConversationLimitReachedErrorSchema,
+  ConversationNotFoundErrorSchema,
+  ConversationFullErrorSchema,
+  GoalParseFailedErrorSchema,
   validateContract,
 } from "@/lib/schemas/contract";
 
@@ -106,6 +119,19 @@ import errorRebalanceNoHoldingsFixture from "./fixtures/contract/error-rebalance
 import errorGoalInvalidDateFixture from "./fixtures/contract/error-goal-invalid-date.json";
 import errorGoalLimitReachedFixture from "./fixtures/contract/error-goal-limit-reached.json";
 import errorGoalNotFoundFixture from "./fixtures/contract/error-goal-not-found.json";
+import assistantStatusFixture from "./fixtures/contract/assistant-status.json";
+import assistantConversationsFixture from "./fixtures/contract/assistant-conversations.json";
+import assistantConversationDetailFixture from "./fixtures/contract/assistant-conversation-detail.json";
+import assistantUsageFixture from "./fixtures/contract/assistant-usage.json";
+import assistantParseGoalFixture from "./fixtures/contract/assistant-parse-goal.json";
+import assistantSseStreamFixture from "./fixtures/contract/assistant-sse-stream.json";
+import errorAssistantNotConfiguredFixture from "./fixtures/contract/error-assistant-not-configured.json";
+import errorAssistantBudgetExceededFixture from "./fixtures/contract/error-assistant-budget-exceeded.json";
+import errorAssistantBusyFixture from "./fixtures/contract/error-assistant-busy.json";
+import errorConversationLimitReachedFixture from "./fixtures/contract/error-conversation-limit-reached.json";
+import errorConversationNotFoundFixture from "./fixtures/contract/error-conversation-not-found.json";
+import errorConversationFullFixture from "./fixtures/contract/error-conversation-full.json";
+import errorGoalParseFailedFixture from "./fixtures/contract/error-goal-parse-failed.json";
 
 
 
@@ -555,6 +581,91 @@ describe("Committed Contract Fixtures Validation", () => {
       GoalNotFoundErrorSchema,
       errorGoalNotFoundFixture,
       "error-goal-not-found.json",
+    );
+  });
+
+  it("validates Phase 7 assistant fixtures", () => {
+    const status = validateContract(
+      AssistantStatusResponseSchema,
+      assistantStatusFixture,
+      "assistant-status.json",
+    );
+    expect(status.configured).toBe(true);
+    expect(status.daily_budget_tokens).toBe(200000);
+
+    const conversations = validateContract(
+      ConversationListResponseSchema,
+      assistantConversationsFixture,
+      "assistant-conversations.json",
+    );
+    expect(conversations.items.length).toBe(1);
+    expect(conversations.has_more).toBe(false);
+
+    const detail = validateContract(
+      ConversationDetailResponseSchema,
+      assistantConversationDetailFixture,
+      "assistant-conversation-detail.json",
+    );
+    expect(detail.messages.length).toBe(2);
+    expect(detail.messages[1]?.role).toBe("assistant");
+
+    const usage = validateContract(
+      UsageSummaryResponseSchema,
+      assistantUsageFixture,
+      "assistant-usage.json",
+    );
+    expect(usage.total_requests).toBe(12);
+    expect(usage.p50_latency_ms).toBe(350);
+
+    const goalDraft = validateContract(
+      GoalDraftResponseSchema,
+      assistantParseGoalFixture,
+      "assistant-parse-goal.json",
+    );
+    expect(goalDraft.name).toBe("Retirement Fund");
+    expect(goalDraft.target_amount).toBe("25000000.00");
+
+    expect(Array.isArray(assistantSseStreamFixture)).toBe(true);
+    for (const eventObj of assistantSseStreamFixture) {
+      validateContract(SSEResultSchema, eventObj, "assistant-sse-stream.json item");
+    }
+  });
+
+  it("validates Phase 7 assistant error fixtures", () => {
+    validateContract(
+      AssistantNotConfiguredErrorSchema,
+      errorAssistantNotConfiguredFixture,
+      "error-assistant-not-configured.json",
+    );
+    validateContract(
+      AssistantBudgetExceededErrorSchema,
+      errorAssistantBudgetExceededFixture,
+      "error-assistant-budget-exceeded.json",
+    );
+    validateContract(
+      AssistantBusyErrorSchema,
+      errorAssistantBusyFixture,
+      "error-assistant-busy.json",
+    );
+    validateContract(
+      ConversationLimitReachedErrorSchema,
+      errorConversationLimitReachedFixture,
+      "error-conversation-limit-reached.json",
+    );
+    validateContract(
+      ConversationNotFoundErrorSchema,
+      errorConversationNotFoundFixture,
+      "error-conversation-not-found.json",
+    );
+    validateContract(
+      ConversationFullErrorSchema,
+      errorConversationFullFixture,
+      "error-conversation-full.json",
+    );
+    validateContract(
+      GoalParseFailedErrorSchema,
+      errorGoalParseFailedFixture,
+      "error-goal-parse-failed.json",
     );
   });
 });

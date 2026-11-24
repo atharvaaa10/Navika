@@ -46,6 +46,8 @@ make migrate
   - `/funds/[schemeCode]`: Fund detail view with interactive NAV history chart and track toggle
   - `/portfolios`: Portfolio list view, create portfolio modal, and overview cards
   - `/portfolios/[id]`: Portfolio detail view with target allocations editor, valuation summary, holdings table (NAV, value, gain, XIRR, badges), transaction ledger, and portfolio value-over-time chart
+  - `/goals`: Financial goals management with linked portfolios/SIPs, target dates, progress tracking, and natural-language AI goal drafting
+  - `/assistant`: AI investment assistant featuring real-time SSE streaming, collapsible tool execution chips, ungrounded number warning chips, usage tracking, and conversation management
 - **Backend API Endpoints**:
   - `POST /api/v1/auth/register`: Create user account & initial refresh token family (201)
   - `POST /api/v1/auth/login`: Authenticate credentials with timing protection (200)

@@ -1,0 +1,9 @@
+{
+  "name": "Retirement Fund",
+  "target_amount": "25000000.00",
+  "target_date": "2036-11-24",
+  "category": "retirement",
+  "confidence": 0.95,
+  "suggested_portfolio_ids": [],
+  "extracted_horizon_months": null
+}

@@ -48,6 +48,7 @@ select = [
 ]
 ignore = [
     "B008",  # do not perform function calls in argument defaults (FastAPI Depends)
+    "E501",  # line too long (formatting handled by ruff format)
 ]
 
 [tool.ruff.format]

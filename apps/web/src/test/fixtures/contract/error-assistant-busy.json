@@ -1,0 +1,4 @@
+{
+  "code": "ASSISTANT_BUSY",
+  "message": "Another request is already in progress for this conversation"
+}

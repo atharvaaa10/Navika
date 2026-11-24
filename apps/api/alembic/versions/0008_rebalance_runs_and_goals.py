@@ -34,15 +34,9 @@ def upgrade() -> None:
         sa.Column("as_of", sa.Date(), nullable=True),
         sa.Column("total_value", sa.Numeric(18, 2), nullable=False),
         sa.Column("drift_score", sa.Numeric(8, 4), nullable=False),
-        sa.Column(
-            "suggestions_count", sa.SmallInteger(), nullable=False, server_default="0"
-        ),
-        sa.Column(
-            "methodology_version", sa.SmallInteger(), nullable=False, server_default="1"
-        ),
-        sa.Column(
-            "snapshot", postgresql.JSONB(astext_type=sa.Text()), nullable=False
-        ),
+        sa.Column("suggestions_count", sa.SmallInteger(), nullable=False, server_default="0"),
+        sa.Column("methodology_version", sa.SmallInteger(), nullable=False, server_default="1"),
+        sa.Column("snapshot", postgresql.JSONB(astext_type=sa.Text()), nullable=False),
         sa.Column(
             "created_at",
             sa.DateTime(timezone=True),
@@ -55,16 +49,10 @@ def upgrade() -> None:
             server_default=sa.text("now()"),
             nullable=False,
         ),
-        sa.CheckConstraint(
-            "total_value >= 0", name="chk_rebalance_runs_total_value_non_negative"
-        ),
-        sa.CheckConstraint(
-            "drift_score >= 0", name="chk_rebalance_runs_drift_score_non_negative"
-        ),
+        sa.CheckConstraint("total_value >= 0", name="chk_rebalance_runs_total_value_non_negative"),
+        sa.CheckConstraint("drift_score >= 0", name="chk_rebalance_runs_drift_score_non_negative"),
     )
-    op.create_index(
-        "ix_rebalance_runs_portfolio_id", "rebalance_runs", ["portfolio_id"]
-    )
+    op.create_index("ix_rebalance_runs_portfolio_id", "rebalance_runs", ["portfolio_id"])
     op.create_index(
         "ix_rebalance_runs_portfolio_created",
         "rebalance_runs",
@@ -142,9 +130,7 @@ def upgrade() -> None:
             nullable=False,
         ),
     )
-    op.create_index(
-        "ix_goal_portfolios_portfolio_id", "goal_portfolios", ["portfolio_id"]
-    )
+    op.create_index("ix_goal_portfolios_portfolio_id", "goal_portfolios", ["portfolio_id"])
 
     # 4. Create goal_sips junction table
     op.create_table(

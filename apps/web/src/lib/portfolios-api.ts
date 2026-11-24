@@ -161,3 +161,5 @@ export const portfoliosApi = {
     );
   },
 };
+
+export const listPortfolios = () => portfoliosApi.list();

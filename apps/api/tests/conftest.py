@@ -11,6 +11,7 @@ Strictly enforces database and Redis isolation per CONVENTIONS.md:
 import asyncio
 from collections.abc import AsyncGenerator
 from pathlib import Path
+from typing import Any
 
 import pytest_asyncio
 import redis.asyncio as redis_async
@@ -112,7 +113,9 @@ async def test_session(test_infra: None) -> AsyncGenerator[AsyncSession, None]:
     async with _test_engine.begin() as conn:
         await conn.execute(
             text(
-                "TRUNCATE TABLE transaction_import_rows, transaction_imports, "
+                "TRUNCATE TABLE assistant_requests, assistant_messages, assistant_conversations, "
+                "goal_sips, goal_portfolios, goals, "
+                "transaction_import_rows, transaction_imports, "
                 "transactions, sip_installments, sip_pauses, sips, "
                 "portfolio_targets, portfolios, nav_sync_runs, nav_history, funds, "
                 "refresh_tokens, users CASCADE;"
@@ -126,7 +129,9 @@ async def test_session(test_infra: None) -> AsyncGenerator[AsyncSession, None]:
     async with _test_engine.begin() as conn:
         await conn.execute(
             text(
-                "TRUNCATE TABLE transaction_import_rows, transaction_imports, "
+                "TRUNCATE TABLE assistant_requests, assistant_messages, assistant_conversations, "
+                "goal_sips, goal_portfolios, goals, "
+                "transaction_import_rows, transaction_imports, "
                 "transactions, sip_installments, sip_pauses, sips, "
                 "portfolio_targets, portfolios, nav_sync_runs, nav_history, funds, "
                 "refresh_tokens, users CASCADE;"
@@ -171,8 +176,27 @@ async def client(
     def override_redis() -> redis_async.Redis:
         return test_redis
 
+    def override_assistant_service() -> Any:
+        from app.services.assistant_service import AssistantService
+
+        assert _test_session_factory is not None
+        return AssistantService(
+            session_factory=_test_session_factory,
+            redis_client=test_redis,
+            settings=get_settings(),
+        )
+
+    def override_llm_client() -> Any:
+        from app.ai.fake import FakeClient
+
+        return FakeClient()
+
+    from app.api.deps import get_assistant_service, get_llm_client
+
     test_app.dependency_overrides[get_db_session] = override_db
     test_app.dependency_overrides[get_redis_client] = override_redis
+    test_app.dependency_overrides[get_assistant_service] = override_assistant_service
+    test_app.dependency_overrides[get_llm_client] = override_llm_client
 
     transport = ASGITransport(app=test_app)
     async with AsyncClient(transport=transport, base_url="http://test") as test_client:

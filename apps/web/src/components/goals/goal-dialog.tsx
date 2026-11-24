@@ -16,6 +16,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatInr } from "@/lib/format";
+import { getDefaultTargetDate, parseGoalDescription } from "@/lib/assistant-api";
 import { createGoal, previewGoal, updateGoal, type GoalPayload } from "@/lib/goals-api";
 import { portfoliosApi, type PortfolioSummary } from "@/lib/portfolios-api";
 import type { GoalResponse, SipDetail } from "@/lib/schemas/contract";
@@ -52,6 +53,27 @@ export function GoalDialog({
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
+  // Natural-language AI goal setup
+  const [aiPrompt, setAiPrompt] = React.useState("");
+  const [aiParsing, setAiParsing] = React.useState(false);
+  const [aiError, setAiError] = React.useState<string | null>(null);
+
+  const handleExtractWithAi = async () => {
+    if (!aiPrompt.trim()) return;
+    setAiParsing(true);
+    setAiError(null);
+    try {
+      const draft = await parseGoalDescription(aiPrompt.trim());
+      if (draft.name) setName(draft.name);
+      if (draft.target_amount) setTargetAmount(draft.target_amount);
+      if (draft.target_date) setTargetDate(draft.target_date);
+    } catch (err: any) {
+      setAiError(err?.message || "Failed to extract goal parameters.");
+    } finally {
+      setAiParsing(false);
+    }
+  };
+
   // Initialize form
   React.useEffect(() => {
     if (goalToEdit) {
@@ -66,9 +88,7 @@ export function GoalDialog({
       setName("");
       setTargetAmount("250000");
       // Default to 1 year ahead
-      const nextYear = new Date();
-      nextYear.setFullYear(nextYear.getFullYear() + 1);
-      setTargetDate(nextYear.toISOString().split("T")[0] || "");
+      setTargetDate(getDefaultTargetDate());
       setManualCurrentValue("0");
       setManualMonthlySip("0");
       setSelectedPortfolios([]);
@@ -197,6 +217,40 @@ export function GoalDialog({
         )}
 
         <form onSubmit={handleSubmit} className="space-y-5">
+          {!isEditing && (
+            <div className="rounded-lg border border-primary/20 bg-primary/5 p-3 space-y-2">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="ai-goal-input" className="text-xs font-semibold text-primary flex items-center gap-1.5">
+                  ✨ Describe your goal with AI
+                </Label>
+              </div>
+              <div className="flex gap-2">
+                <Input
+                  id="ai-goal-input"
+                  placeholder="e.g. Save 25 lakhs for house down payment in 5 years"
+                  value={aiPrompt}
+                  onChange={(e) => setAiPrompt(e.target.value)}
+                  disabled={aiParsing}
+                  className="h-8 text-xs bg-background"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={handleExtractWithAi}
+                  disabled={!aiPrompt.trim() || aiParsing}
+                  className="h-8 text-xs whitespace-nowrap"
+                >
+                  {aiParsing ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : null}
+                  Extract Goal
+                </Button>
+              </div>
+              {aiError && (
+                <div className="text-[11px] text-destructive">{aiError}</div>
+              )}
+            </div>
+          )}
+
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="goal-name">Goal Name</Label>

@@ -1,18 +1,11 @@
 """Unit tests and Hypothesis property-based tests for pure rebalancing engine."""
 
 from decimal import Decimal
-import pytest
+
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from app.core.constants import (
-    DRIFT_DIVISOR,
-    REBALANCE_MIN_AMOUNT,
-    REBALANCE_MIN_CLASS_DRIFT_PCT,
-)
 from app.services.rebalance import (
-    RebalancePlanResult,
-    allocate,
     plan_rebalance,
 )
 
@@ -226,7 +219,9 @@ def test_union_of_classes() -> None:
     e_tgt=st.decimals(min_value=Decimal("10.00"), max_value=Decimal("90.00"), places=2),
 )
 @settings(max_examples=40)
-def test_hypothesis_rebalance_drift_and_suggestions(e_val: Decimal, d_val: Decimal, e_tgt: Decimal) -> None:
+def test_hypothesis_rebalance_drift_and_suggestions(
+    e_val: Decimal, d_val: Decimal, e_tgt: Decimal
+) -> None:
     """Hypothesis properties:
     1. drift_score >= 0 and equals half the sum of class drifts (within quantization).
     2. Suggestion amounts agree between buy and sell within tolerance when both meet threshold.

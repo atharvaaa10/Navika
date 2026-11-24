@@ -2,7 +2,7 @@
 
 import uuid
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from hypothesis import given, settings
 from hypothesis import strategies as st
@@ -187,7 +187,7 @@ def test_hypothesis_sweep_versus_compute_positions_parity(
     # Compare with point-in-time compute_holdings
     h = compute_holdings([txn])[fid]
     expected_cost = str(h.cost_basis)
-    expected_value = str((h.units * price).quantize(Decimal("0.01")))
+    expected_value = str((h.units * price).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
 
     assert pt.cost_basis == expected_cost
     assert pt.value == expected_value

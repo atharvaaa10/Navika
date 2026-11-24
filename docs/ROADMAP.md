@@ -99,7 +99,7 @@ Key flows:
 | 4 | Excel import of transactions | Built; owner to run verify-phase4 |
 | 5 | Valuation, XIRR, dashboard | Built; owner to run verify-phase5 |
 | 6 | Rebalancing, risk score, goals, history | Built; owner to run verify-phase6 |
-| 7 | AI: tool-calling assistant | Planned |
+| 7 | AI: tool-calling assistant | Built; owner to run verify-phase7 |
 | 8 | AI: RAG over factsheets with citations | Planned |
 | 9 | AI: evaluation harness | Planned |
 | 10 | SIP health, benchmark comparison, overlap and cost drag, Monte Carlo goals | Planned |

@@ -1131,6 +1131,170 @@ def generate_fixtures() -> dict[str, Any]:
         "message": "Goal not found",
     }
 
+    # Assistant fixtures (Phase 7)
+    conv_id = "44444444-4444-4444-4444-444444444441"
+    msg_user_id = "55555555-5555-5555-5555-555555555551"
+    msg_asst_id = "55555555-5555-5555-5555-555555555552"
+
+    assistant_status_data = {
+        "configured": True,
+        "provider": "fake",
+        "model": "gpt-4o-mini",
+        "daily_budget_tokens": 200000,
+        "daily_used_tokens": 1500,
+        "daily_remaining_tokens": 198500,
+    }
+
+    assistant_conversations_data = {
+        "items": [
+            {
+                "id": conv_id,
+                "title": "Portfolio valuation query",
+                "message_count": 2,
+                "created_at": "2026-11-24T10:00:00Z",
+                "updated_at": "2026-11-24T10:01:00Z",
+            }
+        ],
+        "has_more": False,
+    }
+
+    assistant_conversation_detail_data = {
+        "id": conv_id,
+        "title": "Portfolio valuation query",
+        "message_count": 2,
+        "created_at": "2026-11-24T10:00:00Z",
+        "updated_at": "2026-11-24T10:01:00Z",
+        "messages": [
+            {
+                "id": msg_user_id,
+                "conversation_id": conv_id,
+                "role": "user",
+                "content": "What is my portfolio worth?",
+                "status": "complete",
+                "tool_trace": [],
+                "ungrounded_numbers": [],
+                "prompt_version": 1,
+                "created_at": "2026-11-24T10:00:00Z",
+            },
+            {
+                "id": msg_asst_id,
+                "conversation_id": conv_id,
+                "role": "assistant",
+                "content": "Your portfolio is worth ₹1,25,000.00 across all holdings.",
+                "status": "complete",
+                "tool_trace": [
+                    {
+                        "id": "call_val_1",
+                        "name": "get_valuation",
+                        "args": {"portfolio_id": "all"},
+                        "output": {"total_value": "125000.00", "currency": "INR"},
+                        "duration_ms": 120,
+                    }
+                ],
+                "ungrounded_numbers": [],
+                "prompt_version": 1,
+                "created_at": "2026-11-24T10:00:05Z",
+            },
+        ],
+    }
+
+    assistant_usage_data = {
+        "total_requests": 12,
+        "total_input_tokens": 4500,
+        "total_output_tokens": 1200,
+        "total_cost_usd": "0.00285",
+        "p50_latency_ms": 350.0,
+        "p95_latency_ms": 820.0,
+        "p50_ttft_ms": 120.0,
+        "p95_ttft_ms": 250.0,
+        "daily_usage": [
+            {
+                "date": "2026-11-24",
+                "requests": 12,
+                "input_tokens": 4500,
+                "output_tokens": 1200,
+                "cost_usd": "0.00285",
+            }
+        ],
+    }
+
+    assistant_parse_goal_data = {
+        "name": "Retirement Fund",
+        "target_amount": "25000000.00",
+        "target_date": "2036-11-24",
+        "category": "retirement",
+        "confidence": 0.95,
+        "suggested_portfolio_ids": [],
+        "extracted_horizon_months": None,
+    }
+
+    assistant_sse_stream_data = [
+        {"event": "message_start", "data": {"message_id": msg_asst_id, "role": "assistant"}},
+        {
+            "event": "tool_start",
+            "data": {
+                "tool_call_id": "call_val_1",
+                "tool_name": "get_valuation",
+                "args": {"portfolio_id": "all"},
+            },
+        },
+        {
+            "event": "tool_result",
+            "data": {
+                "tool_call_id": "call_val_1",
+                "tool_name": "get_valuation",
+                "output": {"total_value": "125000.00"},
+                "duration_ms": 120,
+                "is_error": False,
+            },
+        },
+        {"event": "text_delta", "data": {"text": "Your portfolio is worth ₹1,25,000.00."}},
+        {
+            "event": "message_complete",
+            "data": {
+                "message_id": msg_asst_id,
+                "status": "complete",
+                "finish_reason": "stop",
+                "ungrounded_numbers": [],
+                "usage": {
+                    "input_tokens": 120,
+                    "output_tokens": 25,
+                    "latency_ms": 350,
+                    "ttft_ms": 120,
+                },
+            },
+        },
+    ]
+
+    error_assistant_not_configured = {
+        "code": "ASSISTANT_NOT_CONFIGURED",
+        "message": "AI Assistant is not configured",
+    }
+    error_assistant_budget_exceeded = {
+        "code": "ASSISTANT_BUDGET_EXCEEDED",
+        "message": "Daily assistant token budget exceeded",
+    }
+    error_assistant_busy = {
+        "code": "ASSISTANT_BUSY",
+        "message": "Another request is already in progress for this conversation",
+    }
+    error_conversation_limit_reached = {
+        "code": "CONVERSATION_LIMIT_REACHED",
+        "message": "Maximum conversations limit reached",
+    }
+    error_conversation_not_found = {
+        "code": "CONVERSATION_NOT_FOUND",
+        "message": "Conversation not found",
+    }
+    error_conversation_full = {
+        "code": "CONVERSATION_FULL",
+        "message": "Conversation has reached maximum limit of 200 messages",
+    }
+    error_goal_parse_failed = {
+        "code": "GOAL_PARSE_FAILED",
+        "message": "Could not extract financial goal parameters from text",
+    }
+
     fixtures = {
         "targets.json": targets_data,
         "portfolio-detail.json": portfolio_detail_data,
@@ -1187,8 +1351,20 @@ def generate_fixtures() -> dict[str, Any]:
         "error-goal-invalid-date.json": error_goal_invalid_date,
         "error-goal-limit-reached.json": error_goal_limit_reached,
         "error-goal-not-found.json": error_goal_not_found,
+        "assistant-status.json": assistant_status_data,
+        "assistant-conversations.json": assistant_conversations_data,
+        "assistant-conversation-detail.json": assistant_conversation_detail_data,
+        "assistant-usage.json": assistant_usage_data,
+        "assistant-parse-goal.json": assistant_parse_goal_data,
+        "assistant-sse-stream.json": assistant_sse_stream_data,
+        "error-assistant-not-configured.json": error_assistant_not_configured,
+        "error-assistant-budget-exceeded.json": error_assistant_budget_exceeded,
+        "error-assistant-busy.json": error_assistant_busy,
+        "error-conversation-limit-reached.json": error_conversation_limit_reached,
+        "error-conversation-not-found.json": error_conversation_not_found,
+        "error-conversation-full.json": error_conversation_full,
+        "error-goal-parse-failed.json": error_goal_parse_failed,
     }
-
 
     for filename, content in fixtures.items():
         filepath = FIXTURE_DIR / filename

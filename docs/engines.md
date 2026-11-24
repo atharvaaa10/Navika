@@ -38,3 +38,24 @@ This catalog indexes all pure, deterministic calculation engines across FolioPil
 
 - `project_goal(target_amount: Decimal, target_date: date, current_value: Decimal, monthly_sip: Decimal, as_of: date) -> GoalProjectionResult`
   - Calculates month interval, lump sum compounding, period-start annuity multiplier $M(n)$, shortfall, required SIP, and derived tracking status (`achieved`, `on_track`, `off_track`).
+
+## 7. AI Assistant Engine & Read-Only Tool Catalog (`apps/api/app/ai/tools/`)
+
+All 14 Phase 7 AI tools strictly delegate to these pure engines and read-only repositories.
+- `list_portfolios`: Delegates to `PortfolioRepository.list_by_user`.
+- `get_portfolio_detail`: Delegates to `PortfolioRepository.get_for_user`.
+- `get_portfolio_holdings`: Delegates to `TransactionsRepository.get_portfolio_holdings`.
+- `get_portfolio_valuation`: Delegates to `ValuationService.get_portfolio_valuation`.
+- `get_overall_valuation`: Delegates to `ValuationService.get_overall_valuation`.
+- `get_rebalance_plan`: Delegates to `RebalanceService.get_rebalance_plan`.
+- `get_portfolio_risk`: Delegates to `RiskService.get_portfolio_risk`.
+- `get_overall_risk`: Delegates to `RiskService.get_risk_summary`.
+- `list_goals`: Delegates to `GoalService.list_goals`.
+- `get_goal_detail`: Delegates to `GoalService.get_goal`.
+- `list_sips`: Delegates to `SipService.list_sips`.
+- `list_transactions`: Delegates to `TransactionsRepository.get_portfolio_transactions` (scrubbing notes).
+- `search_funds`: Delegates to `FundsRepository.search`.
+- `get_fund_detail`: Delegates to `FundsRepository.get_by_scheme_code`.
+
+All tools are verified read-only (`read_only = True`), enforce `ToolContext.user_id` authorization boundaries, and sanitize investor privacy fields.
+

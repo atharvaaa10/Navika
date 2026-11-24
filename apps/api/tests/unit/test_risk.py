@@ -1,7 +1,7 @@
 """Unit tests and Hypothesis property-based tests for portfolio risk scoring engine."""
 
 from decimal import Decimal
-import pytest
+
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -167,7 +167,9 @@ def test_example_k4_concentration_boundaries() -> None:
         ]
         res = score_risk(positions)
         conc_factor = next(f for f in res.factors if f.key == "concentration")
-        assert conc_factor.score == expected_conc, f"Share {share} expected conc {expected_conc}, got {conc_factor.score}"
+        assert conc_factor.score == expected_conc, (
+            f"Share {share} expected conc {expected_conc}, got {conc_factor.score}"
+        )
 
 
 def test_example_k4_label_and_rounding_boundaries() -> None:
@@ -240,7 +242,9 @@ def test_hybrid_equity_fractions() -> None:
     """Hybrid sub-categories contribute fractional equity share according to canonical table."""
     # aggressive-hybrid has 75% equity fraction
     positions = [
-        RiskInputPosition(201, "Aggressive Hybrid", "hybrid", "aggressive-hybrid", Decimal("100000")),
+        RiskInputPosition(
+            201, "Aggressive Hybrid", "hybrid", "aggressive-hybrid", Decimal("100000")
+        ),
     ]
     res = score_risk(positions)
     eq_factor = next(f for f in res.factors if f.key == "equity")
@@ -265,9 +269,11 @@ def test_empty_positions() -> None:
     assert res_empty.reason == "NO_HOLDINGS"
     assert res_empty.total_value == Decimal("0.00")
 
-    res_zero = score_risk([
-        RiskInputPosition(1, "Zero", "equity", "large-cap", Decimal("0.00")),
-    ])
+    res_zero = score_risk(
+        [
+            RiskInputPosition(1, "Zero", "equity", "large-cap", Decimal("0.00")),
+        ]
+    )
     assert res_zero.score is None
     assert res_zero.reason == "NO_HOLDINGS"
 
@@ -306,7 +312,9 @@ def test_hypothesis_scale_invariance(scale: Decimal) -> None:
         RiskInputPosition(104, "Gold", "gold", "gold-etf", Decimal("10000.00")),
     ]
     scaled_positions = [
-        RiskInputPosition(p.scheme_code, p.name, p.asset_class, p.sub_category, p.current_value * scale)
+        RiskInputPosition(
+            p.scheme_code, p.name, p.asset_class, p.sub_category, p.current_value * scale
+        )
         for p in base_positions
     ]
     res_base = score_risk(base_positions)
@@ -314,7 +322,7 @@ def test_hypothesis_scale_invariance(scale: Decimal) -> None:
 
     assert res_base.score == res_scaled.score
     assert res_base.label == res_scaled.label
-    for fb, fs in zip(res_base.factors, res_scaled.factors):
+    for fb, fs in zip(res_base.factors, res_scaled.factors, strict=True):
         assert fb.score == fs.score
 
 

@@ -3,7 +3,7 @@
 import uuid
 from datetime import date
 from decimal import Decimal
-from typing import Any, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import (
     CheckConstraint,
@@ -43,9 +43,7 @@ class RebalanceRun(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     methodology_version: Mapped[int] = mapped_column(
         SmallInteger, nullable=False, default=1, server_default="1"
     )
-    snapshot: Mapped[dict[str, Any]] = mapped_column(
-        JSONB(astext_type=text("text")), nullable=False
-    )
+    snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
 
     # Relationships
     portfolio: Mapped["Portfolio"] = relationship("Portfolio")

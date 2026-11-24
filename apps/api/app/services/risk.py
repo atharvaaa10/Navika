@@ -11,7 +11,7 @@ Clamped to 0..100, quantized to integer, derived labels Conservative / Moderate 
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from app.core.constants import (
@@ -148,9 +148,9 @@ def score_risk(
     )
     total_equity_val = pure_equity_val + hybrid_equity_val
     equity_share_pct = (total_equity_val / total_value) * Decimal("100")
-    equity_score = (
-        (equity_share_pct / Decimal("100")) * Decimal(RISK_WEIGHT_EQUITY)
-    ).quantize(Decimal("0.01"), ROUND_HALF_UP)
+    equity_score = ((equity_share_pct / Decimal("100")) * Decimal(RISK_WEIGHT_EQUITY)).quantize(
+        Decimal("0.01"), ROUND_HALF_UP
+    )
 
     equity_factor = RiskFactorDetail(
         key="equity",
@@ -189,7 +189,9 @@ def score_risk(
     scheme_totals: dict[int, Decimal] = {}
     scheme_names: dict[int, str] = {}
     for p in active_positions:
-        scheme_totals[p.scheme_code] = scheme_totals.get(p.scheme_code, Decimal("0.00")) + p.current_value
+        scheme_totals[p.scheme_code] = (
+            scheme_totals.get(p.scheme_code, Decimal("0.00")) + p.current_value
+        )
         scheme_names[p.scheme_code] = p.name
 
     largest_code = max(scheme_totals.keys(), key=lambda code: scheme_totals[code])

@@ -5,7 +5,7 @@ Contributions occur at period start (or period end if configured).
 """
 
 from datetime import date
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal
 from typing import NamedTuple
 
 from app.core.constants import GOAL_ANNUAL_RETURN_PCT, GOAL_SIP_AT_PERIOD_START

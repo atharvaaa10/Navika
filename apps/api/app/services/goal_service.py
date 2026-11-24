@@ -7,7 +7,6 @@ from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.constants import (
@@ -27,12 +26,11 @@ from app.core.errors import (
     SipNotFoundError,
     ValidationError,
 )
-from app.models.goal import Goal, GoalPortfolio
+from app.models.goal import Goal
 from app.models.portfolio import Portfolio
 from app.models.sip import Sip
 from app.repositories.goals import GoalRepository
 from app.repositories.portfolios import PortfolioRepository
-from app.repositories.sips import SipRepository
 from app.services.goal_projection import derive_goal_status, months_remaining, project
 from app.services.sip_schedule import compute_k, derive_status, first_due_date, planned_amount
 from app.services.valuation_service import ValuationService
@@ -126,7 +124,9 @@ class GoalService:
                 sip = s_entities.get(sid)
                 if not sip:
                     raise SipNotFoundError("SIP not found")
-                parent_p = await self.portfolio_repo.get_portfolio(sip.portfolio_id, user_id)
+                parent_p = await PortfolioRepository.get_by_id(
+                    self.session, sip.portfolio_id, user_id
+                )
                 if not parent_p:
                     raise SipNotFoundError("SIP not found")
 
@@ -183,7 +183,7 @@ class GoalService:
                 if sip.step_up_percent > Decimal("0.00"):
                     has_step_up = True
 
-                s_status = derive_status(sip.start_date, sip.end_date, today, sip.pauses)
+                s_status = derive_status(sip.start_date, sip.end_date, sip.pauses, today)
                 if s_status == "active":
                     first_due = first_due_date(sip.start_date, sip.day_of_month)
                     k = compute_k(first_due, today)
@@ -466,9 +466,7 @@ class GoalService:
         eff_target = target_amount if target_amount is not None else goal.target_amount
         eff_date = target_date if target_date is not None else goal.target_date
         eff_manual_val = (
-            manual_current_value
-            if manual_current_value is not None
-            else goal.manual_current_value
+            manual_current_value if manual_current_value is not None else goal.manual_current_value
         )
         eff_manual_sip = (
             manual_monthly_sip if manual_monthly_sip is not None else goal.manual_monthly_sip

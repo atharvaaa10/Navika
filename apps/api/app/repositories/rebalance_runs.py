@@ -55,7 +55,7 @@ class RebalanceRunRepository:
         )
         delete_stmt = delete(RebalanceRun).where(RebalanceRun.id.in_(subquery))
         result = await self.session.execute(delete_stmt)
-        return result.rowcount or 0
+        return int(getattr(result, "rowcount", 0) or 0)
 
     async def list_runs(
         self,
@@ -94,4 +94,4 @@ class RebalanceRunRepository:
             RebalanceRun.id == run_id,
         )
         result = await self.session.execute(stmt)
-        return (result.rowcount or 0) > 0
+        return int(getattr(result, "rowcount", 0) or 0) > 0

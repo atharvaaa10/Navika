@@ -1,0 +1,19 @@
+{
+  "total_requests": 12,
+  "total_input_tokens": 4500,
+  "total_output_tokens": 1200,
+  "total_cost_usd": "0.00285",
+  "p50_latency_ms": 350.0,
+  "p95_latency_ms": 820.0,
+  "p50_ttft_ms": 120.0,
+  "p95_ttft_ms": 250.0,
+  "daily_usage": [
+    {
+      "date": "2026-11-24",
+      "requests": 12,
+      "input_tokens": 4500,
+      "output_tokens": 1200,
+      "cost_usd": "0.00285"
+    }
+  ]
+}

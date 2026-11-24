@@ -913,6 +913,189 @@ export const GoalInvalidDateErrorSchema = z.object({
   details: z.unknown().optional(),
 });
 
+// -------------------------------------------------------------
+// Phase 7: AI Assistant Schemas
+// -------------------------------------------------------------
+export const AssistantStatusResponseSchema = z.object({
+  configured: z.boolean(),
+  provider: z.string(),
+  model: z.string(),
+  daily_budget_tokens: z.number(),
+  daily_used_tokens: z.number(),
+  daily_remaining_tokens: z.number(),
+});
+export type AssistantStatusResponse = z.infer<typeof AssistantStatusResponseSchema>;
+
+export const ConversationSummarySchema = z.object({
+  id: z.string().uuid(),
+  title: z.string(),
+  message_count: z.number(),
+  created_at: z.string(),
+  updated_at: z.string().nullable().optional(),
+});
+export type ConversationSummary = z.infer<typeof ConversationSummarySchema>;
+
+export const ConversationListResponseSchema = z.object({
+  items: z.array(ConversationSummarySchema),
+  has_more: z.boolean(),
+});
+export type ConversationListResponse = z.infer<typeof ConversationListResponseSchema>;
+
+export const AssistantMessageSchema = z.object({
+  id: z.string().uuid(),
+  conversation_id: z.string().uuid(),
+  role: z.enum(["user", "assistant"]),
+  content: z.string(),
+  status: z.enum(["complete", "incomplete", "error"]),
+  tool_trace: z.array(z.record(z.unknown())).default([]),
+  ungrounded_numbers: z.array(z.record(z.unknown())).default([]),
+  prompt_version: z.number().nullable().optional(),
+  created_at: z.string(),
+});
+export type AssistantMessage = z.infer<typeof AssistantMessageSchema>;
+
+export const ConversationDetailResponseSchema = z.object({
+  id: z.string().uuid(),
+  title: z.string(),
+  message_count: z.number(),
+  created_at: z.string(),
+  updated_at: z.string().nullable().optional(),
+  messages: z.array(AssistantMessageSchema),
+});
+export type ConversationDetailResponse = z.infer<typeof ConversationDetailResponseSchema>;
+
+export const DailyUsageItemSchema = z.object({
+  date: z.string(),
+  requests: z.number(),
+  input_tokens: z.number(),
+  output_tokens: z.number(),
+  cost_usd: z.string(),
+});
+export type DailyUsageItem = z.infer<typeof DailyUsageItemSchema>;
+
+export const UsageSummaryResponseSchema = z.object({
+  total_requests: z.number(),
+  total_input_tokens: z.number(),
+  total_output_tokens: z.number(),
+  total_cost_usd: z.string(),
+  p50_latency_ms: z.number(),
+  p95_latency_ms: z.number(),
+  p50_ttft_ms: z.number(),
+  p95_ttft_ms: z.number(),
+  daily_usage: z.array(DailyUsageItemSchema).default([]),
+});
+export type UsageSummaryResponse = z.infer<typeof UsageSummaryResponseSchema>;
+
+export const GoalDraftResponseSchema = z.object({
+  name: z.string(),
+  target_amount: z.string(),
+  target_date: z.string(),
+  category: z.string(),
+  confidence: z.number(),
+  suggested_portfolio_ids: z.array(z.string()).default([]),
+  extracted_horizon_months: z.number().nullable().optional(),
+});
+export type GoalDraftResponse = z.infer<typeof GoalDraftResponseSchema>;
+
+export const SSEResultSchema = z.discriminatedUnion("event", [
+  z.object({
+    event: z.literal("message_start"),
+    data: z.object({
+      message_id: z.string(),
+      role: z.literal("assistant"),
+    }),
+  }),
+  z.object({
+    event: z.literal("text_delta"),
+    data: z.object({
+      text: z.string(),
+    }),
+  }),
+  z.object({
+    event: z.literal("tool_start"),
+    data: z.object({
+      tool_call_id: z.string(),
+      tool_name: z.string(),
+      args: z.record(z.unknown()),
+    }),
+  }),
+  z.object({
+    event: z.literal("tool_result"),
+    data: z.object({
+      tool_call_id: z.string(),
+      tool_name: z.string(),
+      output: z.record(z.unknown()),
+      duration_ms: z.number(),
+      is_error: z.boolean(),
+    }),
+  }),
+  z.object({
+    event: z.literal("message_complete"),
+    data: z.object({
+      message_id: z.string(),
+      status: z.enum(["complete", "incomplete", "error"]),
+      finish_reason: z.string(),
+      ungrounded_numbers: z.array(z.record(z.unknown())),
+      usage: z.object({
+        input_tokens: z.number(),
+        output_tokens: z.number(),
+        latency_ms: z.number(),
+        ttft_ms: z.number().nullable().optional(),
+      }),
+    }),
+  }),
+  z.object({
+    event: z.literal("error"),
+    data: z.object({
+      code: z.string(),
+      message: z.string(),
+    }),
+  }),
+]);
+export type SSEResult = z.infer<typeof SSEResultSchema>;
+
+export const AssistantNotConfiguredErrorSchema = z.object({
+  code: z.literal("ASSISTANT_NOT_CONFIGURED"),
+  message: z.string(),
+  details: z.unknown().optional(),
+});
+
+export const AssistantBudgetExceededErrorSchema = z.object({
+  code: z.literal("ASSISTANT_BUDGET_EXCEEDED"),
+  message: z.string(),
+  details: z.unknown().optional(),
+});
+
+export const AssistantBusyErrorSchema = z.object({
+  code: z.literal("ASSISTANT_BUSY"),
+  message: z.string(),
+  details: z.unknown().optional(),
+});
+
+export const ConversationLimitReachedErrorSchema = z.object({
+  code: z.literal("CONVERSATION_LIMIT_REACHED"),
+  message: z.string(),
+  details: z.unknown().optional(),
+});
+
+export const ConversationNotFoundErrorSchema = z.object({
+  code: z.literal("CONVERSATION_NOT_FOUND"),
+  message: z.string(),
+  details: z.unknown().optional(),
+});
+
+export const ConversationFullErrorSchema = z.object({
+  code: z.literal("CONVERSATION_FULL"),
+  message: z.string(),
+  details: z.unknown().optional(),
+});
+
+export const GoalParseFailedErrorSchema = z.object({
+  code: z.literal("GOAL_PARSE_FAILED"),
+  message: z.string(),
+  details: z.unknown().optional(),
+});
+
 
 
 

@@ -7,7 +7,6 @@ import { RiskGauge } from "@/components/risk/risk-gauge";
 import { FactorCard } from "@/components/risk/factor-card";
 import * as riskApi from "@/lib/risk-api";
 import * as portfoliosApi from "@/lib/portfolios-api";
-import riskResponseFixture from "./fixtures/contract/risk-response.json";
 import riskSummaryFixture from "./fixtures/contract/risk-summary.json";
 
 vi.mock("@/components/auth/auth-gate", () => ({

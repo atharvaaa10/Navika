@@ -1,5 +1,10 @@
 """SQLAlchemy models package."""
 
+from app.models.assistant import (
+    AssistantConversation,
+    AssistantMessage,
+    AssistantRequest,
+)
 from app.models.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
 from app.models.fund import Fund
 from app.models.goal import Goal, GoalPortfolio, GoalSip
@@ -14,6 +19,9 @@ from app.models.transaction import Transaction
 from app.models.user import User
 
 __all__ = [
+    "AssistantConversation",
+    "AssistantMessage",
+    "AssistantRequest",
     "Base",
     "Fund",
     "Goal",

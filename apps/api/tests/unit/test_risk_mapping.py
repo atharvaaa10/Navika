@@ -46,9 +46,9 @@ def test_volatility_points_bounds_and_constants() -> None:
     assert MAX_VOLATILITY_POINTS == 15
 
     for key, points in VOLATILITY_POINTS.items():
-        assert (
-            MIN_VOLATILITY_POINTS <= points <= MAX_VOLATILITY_POINTS
-        ), f"Volatility points for {key} ({points}) outside [{MIN_VOLATILITY_POINTS}, {MAX_VOLATILITY_POINTS}]"
+        assert MIN_VOLATILITY_POINTS <= points <= MAX_VOLATILITY_POINTS, (
+            f"Volatility points for {key} ({points}) outside [{MIN_VOLATILITY_POINTS}, {MAX_VOLATILITY_POINTS}]"
+        )
 
 
 def test_hybrid_equity_fractions_completeness() -> None:

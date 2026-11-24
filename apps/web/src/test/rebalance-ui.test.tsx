@@ -1,6 +1,6 @@
 import * as React from "react";
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 
 import { RebalanceSection } from "@/components/rebalance/rebalance-section";
 import * as rebalanceApi from "@/lib/rebalance-api";
@@ -72,7 +72,9 @@ describe("Rebalance UI Components", () => {
   });
 
   it("renders rebalance table, suggestions, and drift score when plan is available", async () => {
-    vi.mocked(rebalanceApi.getPortfolioRebalance).mockResolvedValueOnce(rebalancePlanFixture);
+    vi.mocked(rebalanceApi.getPortfolioRebalance).mockResolvedValueOnce(
+      rebalancePlanFixture as any
+    );
     vi.mocked(rebalanceApi.listPortfolioRebalanceRuns).mockResolvedValueOnce(rebalanceRunsFixture);
 
     render(<RebalanceSection portfolioId="port-123" />);

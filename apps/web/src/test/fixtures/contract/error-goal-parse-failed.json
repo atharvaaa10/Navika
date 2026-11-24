@@ -1,0 +1,4 @@
+{
+  "code": "GOAL_PARSE_FAILED",
+  "message": "Could not extract financial goal parameters from text"
+}

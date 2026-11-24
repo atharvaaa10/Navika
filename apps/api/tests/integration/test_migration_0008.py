@@ -6,12 +6,12 @@ from typing import Any
 from uuid import uuid4
 
 import pytest
-from alembic import command
 from alembic.config import Config
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
+from alembic import command
 from app.core.config import get_settings
 
 
@@ -90,14 +90,10 @@ async def test_migration_0008_roundtrip() -> None:
     )
 
     await run_query(
-        "INSERT INTO goal_portfolios (goal_id, portfolio_id) "
-        f"VALUES ('{goal_id}', '{port_id}')"
+        f"INSERT INTO goal_portfolios (goal_id, portfolio_id) VALUES ('{goal_id}', '{port_id}')"
     )
 
-    await run_query(
-        "INSERT INTO goal_sips (goal_id, sip_id) "
-        f"VALUES ('{goal_id}', '{sip_id}')"
-    )
+    await run_query(f"INSERT INTO goal_sips (goal_id, sip_id) VALUES ('{goal_id}', '{sip_id}')")
 
     await run_query(
         "INSERT INTO rebalance_runs (id, portfolio_id, as_of, total_value, drift_score, snapshot, methodology_version, created_at) "

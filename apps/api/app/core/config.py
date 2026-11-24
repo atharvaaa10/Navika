@@ -1,4 +1,5 @@
 import json
+from decimal import Decimal
 from functools import lru_cache
 from typing import Self
 
@@ -44,6 +45,16 @@ class Settings(BaseSettings):
     HTTP_MAX_RETRIES: int = 3
     FUND_SEARCH_RATE_LIMIT_PER_MIN: int = 60
 
+    # AI Assistant (Phase 7)
+    LLM_PROVIDER: str = "fake"  # "fake" | "openai_compat"
+    LLM_BASE_URL: str | None = None
+    LLM_API_KEY: str | None = None
+    LLM_MODEL: str | None = None
+    LLM_PRICE_INPUT_PER_MTOK: str | None = None
+    LLM_PRICE_OUTPUT_PER_MTOK: str | None = None
+    ASSISTANT_LOG_CONTENT: bool = False
+    ASSISTANT_REQUEST_TIMEOUT_S: float = 60.0
+
     @field_validator("CORS_ORIGINS", mode="before")
     @classmethod
     def parse_cors_origins(cls, value: object) -> list[str]:
@@ -78,7 +89,51 @@ class Settings(BaseSettings):
                     "JWT_SECRET must be explicitly set to a secure secret of >= 32 chars "
                     f"outside development mode (current ENVIRONMENT={self.ENVIRONMENT!r})"
                 )
+        if (
+            self.ENVIRONMENT == "production"
+            and self.LLM_PROVIDER == "fake"
+            and "LLM_PROVIDER" in self.model_fields_set
+        ):
+            raise ValueError("LLM_PROVIDER cannot be 'fake' in production environment")
+        if self.LLM_BASE_URL is not None:
+            url_str = self.LLM_BASE_URL.strip().lower()
+            if not (url_str.startswith("http://") or url_str.startswith("https://")):
+                raise ValueError(
+                    f"LLM_BASE_URL must be an http or https URL, got {self.LLM_BASE_URL!r}"
+                )
         return self
+
+    @property
+    def llm_provider(self) -> str:
+        return self.LLM_PROVIDER
+
+    @property
+    def llm_base_url(self) -> str | None:
+        return self.LLM_BASE_URL
+
+    @property
+    def llm_api_key(self) -> str | None:
+        return self.LLM_API_KEY
+
+    @property
+    def llm_model(self) -> str:
+        return self.LLM_MODEL or "gpt-4o-mini"
+
+    @property
+    def llm_price_input_per_mtok(self) -> "Decimal":
+        from decimal import Decimal
+
+        return Decimal(self.LLM_PRICE_INPUT_PER_MTOK or "0.15")
+
+    @property
+    def llm_price_output_per_mtok(self) -> "Decimal":
+        from decimal import Decimal
+
+        return Decimal(self.LLM_PRICE_OUTPUT_PER_MTOK or "0.60")
+
+    @property
+    def assistant_log_content(self) -> bool:
+        return self.ASSISTANT_LOG_CONTENT
 
 
 @lru_cache

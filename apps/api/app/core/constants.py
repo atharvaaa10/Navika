@@ -105,3 +105,26 @@ DISCLAIMER: str = (
     "Not investment advice. Projections do not account for taxes, exit loads, or market volatility."
 )
 
+# AI Assistant (Phase 7)
+ASSISTANT_MAX_MESSAGE_CHARS: int = 2000
+ASSISTANT_MAX_TOOL_ITERATIONS: int = 6
+ASSISTANT_MAX_OUTPUT_TOKENS: int = 1024
+ASSISTANT_HISTORY_MESSAGES: int = 20
+ASSISTANT_MAX_CONVERSATIONS_PER_USER: int = 100
+MAX_MESSAGES_PER_CONVERSATION: int = 200
+ASSISTANT_MESSAGES_PER_MIN: int = 10
+GOAL_PARSE_PER_MIN: int = 5
+ASSISTANT_DAILY_TOKEN_BUDGET: int = 200000
+TOOL_RESULT_MAX_CHARS: int = 12000
+ASSISTANT_REQUEST_TIMEOUT_S: float = 60.0
+PROMPT_VERSION: int = 1
+ASSISTANT_DISCLAIMER: str = (
+    "Informational purposes only. Not financial or investment advice. "
+    "Figures derived from your recorded transactions and public NAV data."
+)
+ASSISTANT_STATUS_EXAMPLES: tuple[str, ...] = (
+    "What is my portfolio worth?",
+    "How risky is my portfolio?",
+    "What should I rebalance?",
+    "Project my retirement goal",
+)

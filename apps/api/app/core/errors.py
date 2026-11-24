@@ -428,6 +428,108 @@ class GoalInvalidDateError(ValidationError):
         self.code = "GOAL_INVALID_DATE"
 
 
+# --- AI Assistant Domain Errors (Phase 7) ---
+
+
+class AssistantNotConfiguredError(AppError):
+    """LLM provider or model not configured on server (HTTP 503)."""
+
+    def __init__(
+        self,
+        message: str = "AI Assistant is not configured on this server",
+        details: Any = None,
+    ) -> None:
+        super().__init__(
+            message=message, code="ASSISTANT_NOT_CONFIGURED", status_code=503, details=details
+        )
+
+
+class AssistantUnavailableError(AppError):
+    """LLM provider error, model error, or timeout (HTTP 502)."""
+
+    def __init__(
+        self,
+        message: str = "AI Assistant service is temporarily unavailable. Please try again.",
+        details: Any = None,
+    ) -> None:
+        super().__init__(
+            message=message, code="ASSISTANT_UNAVAILABLE", status_code=502, details=details
+        )
+
+
+class AssistantBudgetExceededError(RateLimitedError):
+    """Daily token quota exceeded for current user (HTTP 429)."""
+
+    def __init__(
+        self,
+        message: str = "Daily AI assistant token budget exceeded. Quota resets at midnight IST.",
+        details: Any = None,
+        retry_after: int | None = None,
+    ) -> None:
+        super().__init__(
+            message=message,
+            code="ASSISTANT_BUDGET_EXCEEDED",
+            details=details,
+            retry_after=retry_after,
+        )
+
+
+class AssistantBusyError(ConflictError):
+    """Another message is already in-flight for this conversation (HTTP 409)."""
+
+    def __init__(
+        self,
+        message: str = "Another request is currently in progress for this conversation.",
+        details: Any = None,
+    ) -> None:
+        super().__init__(message=message, code="ASSISTANT_BUSY", details=details)
+
+
+class ConversationNotFoundError(NotFoundError):
+    """Conversation not found or belongs to another user (HTTP 404)."""
+
+    def __init__(
+        self,
+        message: str = "Conversation not found",
+        details: Any = None,
+    ) -> None:
+        super().__init__(message=message, details=details)
+        self.code = "CONVERSATION_NOT_FOUND"
+
+
+class ConversationLimitReachedError(ConflictError):
+    """User has reached the maximum number of active conversations (HTTP 409)."""
+
+    def __init__(
+        self,
+        message: str = "Maximum number of conversations reached. Please delete old conversations.",
+        details: Any = None,
+    ) -> None:
+        super().__init__(message=message, code="CONVERSATION_LIMIT_REACHED", details=details)
+
+
+class ConversationFullError(ConflictError):
+    """Conversation has reached the maximum number of messages (HTTP 409)."""
+
+    def __init__(
+        self,
+        message: str = "Conversation message limit reached. Please start a new conversation.",
+        details: Any = None,
+    ) -> None:
+        super().__init__(message=message, code="CONVERSATION_FULL", details=details)
+
+
+class GoalParseFailedError(ValidationError):
+    """Natural-language goal could not be structured into valid goal draft (HTTP 422)."""
+
+    def __init__(
+        self,
+        message: str = "Unable to parse financial goal from provided text.",
+        details: Any = None,
+    ) -> None:
+        super().__init__(message=message, details=details)
+        self.code = "GOAL_PARSE_FAILED"
+
 
 def register_error_handlers(app: FastAPI) -> None:
     """Register custom exception handlers on the FastAPI application."""
