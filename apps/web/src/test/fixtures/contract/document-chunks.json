@@ -1,0 +1,23 @@
+{
+  "items": [
+    {
+      "chunk_index": 0,
+      "page_number": 1,
+      "chunk_type": "text",
+      "section": "FUND OVERVIEW",
+      "text": "Exit load: 1% if redeemed within 365 days of allotment; nil thereafter.",
+      "char_count": 71,
+      "has_embedding": true
+    },
+    {
+      "chunk_index": 2,
+      "page_number": 2,
+      "chunk_type": "table",
+      "section": "FUND OVERVIEW",
+      "text": "Holding | Weight (%)\nAlpha Ltd | 11.20\nBeta Ltd | 10.80",
+      "char_count": 56,
+      "has_embedding": true
+    }
+  ],
+  "has_more": false
+}

@@ -1,0 +1,4 @@
+{
+  "code": "DOCUMENT_NOT_READY",
+  "message": "Document is in 'queued' state and chunks are not available yet"
+}

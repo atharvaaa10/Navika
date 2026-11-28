@@ -13,6 +13,15 @@ from app.schemas.assistant import (
     UsageSummaryResponse,
 )
 from app.schemas.auth import AuthTokenResponse, LoginRequest, RegisterRequest
+from app.schemas.documents import (
+    DocumentChunkListResponse,
+    DocumentChunkResponse,
+    DocumentListResponse,
+    DocumentSearchRequest,
+    DocumentSearchResponse,
+    DocumentStatusResponse,
+    DocumentSummaryResponse,
+)
 from app.schemas.envelope import FailureEnvelope, ResponseEnvelope, SuccessEnvelope
 from app.schemas.user import UserResponse
 
@@ -23,6 +32,13 @@ __all__ = [
     "ConversationListResponse",
     "ConversationSummaryResponse",
     "CreateConversationRequest",
+    "DocumentChunkListResponse",
+    "DocumentChunkResponse",
+    "DocumentListResponse",
+    "DocumentSearchRequest",
+    "DocumentSearchResponse",
+    "DocumentStatusResponse",
+    "DocumentSummaryResponse",
     "FailureEnvelope",
     "GoalDraftResponse",
     "LoginRequest",

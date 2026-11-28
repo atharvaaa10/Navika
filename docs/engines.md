@@ -41,7 +41,7 @@ This catalog indexes all pure, deterministic calculation engines across FolioPil
 
 ## 7. AI Assistant Engine & Read-Only Tool Catalog (`apps/api/app/ai/tools/`)
 
-All 14 Phase 7 AI tools strictly delegate to these pure engines and read-only repositories.
+All 16 Phase 7 & Phase 8 AI tools strictly delegate to pure engines and read-only user-scoped repositories.
 - `list_portfolios`: Delegates to `PortfolioRepository.list_by_user`.
 - `get_portfolio_detail`: Delegates to `PortfolioRepository.get_for_user`.
 - `get_portfolio_holdings`: Delegates to `TransactionsRepository.get_portfolio_holdings`.
@@ -56,6 +56,14 @@ All 14 Phase 7 AI tools strictly delegate to these pure engines and read-only re
 - `list_transactions`: Delegates to `TransactionsRepository.get_portfolio_transactions` (scrubbing notes).
 - `search_funds`: Delegates to `FundsRepository.search`.
 - `get_fund_detail`: Delegates to `FundsRepository.get_by_scheme_code`.
+- `search_documents`: Delegates to `RetrievalService.search` (hybrid Postgres `simple` FTS + `pgvector` cosine + RRF + relevance gate, returning `[n]` untrusted snippets).
+- `list_documents`: Delegates to `DocumentRepository.list_by_user` (metadata only, no chunk text).
 
-All tools are verified read-only (`read_only = True`), enforce `ToolContext.user_id` authorization boundaries, and sanitize investor privacy fields.
+## 8. Document Processing & Retrieval Engines (Phase 8)
+
+- `doc_text.py`: Pure filename sanitization, Unicode NFKC normalization, control character removal, and majority-page header/footer stripping.
+- `doc_chunker.py`: Pure page-aware sentence-overlap prose chunking and header-repeating table splitting.
+- `search_query.py`: Pure stopword-filtered keyword tokenization and injection-safe `simple` `tsquery` builder.
+- `retrieval_rank.py`: Pure Reciprocal Rank Fusion (`fuse_rrf`), `compute_keyword_overlap`, and `apply_relevance_gate`.
+- `citations.py`: Pure post-loop `[n]` citation parser detecting `INVALID_MARKER` and `NO_CITATIONS`.
 

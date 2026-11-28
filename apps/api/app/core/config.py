@@ -55,6 +55,45 @@ class Settings(BaseSettings):
     ASSISTANT_LOG_CONTENT: bool = False
     ASSISTANT_REQUEST_TIMEOUT_S: float = 60.0
 
+    # Document RAG & Embeddings (Phase 8)
+    EMBEDDING_PROVIDER: str = "none"  # "none" | "fake" | "openai_compat"
+    EMBEDDING_BASE_URL: str | None = None
+    EMBEDDING_API_KEY: str | None = None
+    EMBEDDING_MODEL: str | None = None
+    EMBEDDING_DIMENSIONS: int | None = None
+    EMBEDDING_DOC_PREFIX: str | None = None
+    EMBEDDING_QUERY_PREFIX: str | None = None
+    EMBEDDING_BATCH_SIZE: int = 32
+    EMBEDDING_INPUT_MAX_CHARS: int = 8000
+    EMBEDDING_REQUEST_TIMEOUT_S: float = 30.0
+    RETRIEVAL_MIN_COSINE: float = 0.50
+
+    @field_validator(
+        "LLM_BASE_URL",
+        "LLM_API_KEY",
+        "LLM_MODEL",
+        "LLM_PRICE_INPUT_PER_MTOK",
+        "LLM_PRICE_OUTPUT_PER_MTOK",
+        "EMBEDDING_BASE_URL",
+        "EMBEDDING_API_KEY",
+        "EMBEDDING_MODEL",
+        "EMBEDDING_DOC_PREFIX",
+        "EMBEDDING_QUERY_PREFIX",
+        mode="before",
+    )
+    @classmethod
+    def empty_str_to_none(cls, value: object) -> object:
+        if isinstance(value, str) and value.strip() == "":
+            return None
+        return value
+
+    @field_validator("EMBEDDING_DIMENSIONS", mode="before")
+    @classmethod
+    def parse_optional_int(cls, value: object) -> object:
+        if isinstance(value, str) and value.strip() == "":
+            return None
+        return value
+
     @field_validator("CORS_ORIGINS", mode="before")
     @classmethod
     def parse_cors_origins(cls, value: object) -> list[str]:
@@ -101,6 +140,36 @@ class Settings(BaseSettings):
                 raise ValueError(
                     f"LLM_BASE_URL must be an http or https URL, got {self.LLM_BASE_URL!r}"
                 )
+        emb_provider = (self.EMBEDDING_PROVIDER or "none").strip().lower()
+        if emb_provider not in ("none", "fake", "openai_compat"):
+            raise ValueError(
+                "EMBEDDING_PROVIDER must be one of 'none', 'fake', 'openai_compat', "
+                f"got {self.EMBEDDING_PROVIDER!r}"
+            )
+        if self.ENVIRONMENT == "production" and emb_provider == "fake":
+            raise ValueError("EMBEDDING_PROVIDER cannot be 'fake' in production environment")
+        if self.EMBEDDING_BASE_URL is not None:
+            emb_url = self.EMBEDDING_BASE_URL.strip().lower()
+            if not (emb_url.startswith("http://") or emb_url.startswith("https://")):
+                raise ValueError(
+                    "EMBEDDING_BASE_URL must be an http or https URL, "
+                    f"got {self.EMBEDDING_BASE_URL!r}"
+                )
+        if emb_provider == "openai_compat":
+            if not self.EMBEDDING_MODEL or not self.EMBEDDING_MODEL.strip():
+                raise ValueError(
+                    "EMBEDDING_MODEL is required when EMBEDDING_PROVIDER='openai_compat'"
+                )
+            if not self.EMBEDDING_BASE_URL or not self.EMBEDDING_BASE_URL.strip():
+                raise ValueError(
+                    "EMBEDDING_BASE_URL is required when EMBEDDING_PROVIDER='openai_compat'"
+                )
+        if self.EMBEDDING_BATCH_SIZE < 1:
+            raise ValueError("EMBEDDING_BATCH_SIZE must be >= 1")
+        if self.EMBEDDING_INPUT_MAX_CHARS < 100:
+            raise ValueError("EMBEDDING_INPUT_MAX_CHARS must be >= 100")
+        if not (0.0 <= self.RETRIEVAL_MIN_COSINE <= 1.0):
+            raise ValueError("RETRIEVAL_MIN_COSINE must be between 0.0 and 1.0")
         return self
 
     @property

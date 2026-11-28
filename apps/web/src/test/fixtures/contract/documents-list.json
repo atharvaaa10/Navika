@@ -1,0 +1,24 @@
+{
+  "items": [
+    {
+      "id": "66666666-6666-6666-6666-666666666661",
+      "title": "Synthetic Growth Fund Factsheet",
+      "doc_type": "factsheet",
+      "fund": {
+        "scheme_code": 999101,
+        "name": "FolioPilot Synthetic Valuation Fund"
+      },
+      "as_of_date": "2026-09-30",
+      "filename": "synthetic-growth-factsheet.pdf",
+      "file_size": 2765,
+      "page_count": 2,
+      "status": "ready",
+      "failure_code": null,
+      "chunk_count": 3,
+      "embedding_status": "done",
+      "embedding_model": "fake-hash-64",
+      "created_at": "2026-11-28T09:00:00Z"
+    }
+  ],
+  "has_more": false
+}

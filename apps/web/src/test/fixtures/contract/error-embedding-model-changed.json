@@ -1,0 +1,4 @@
+{
+  "code": "EMBEDDING_MODEL_CHANGED",
+  "message": "Configured embedding model differs from existing chunks. Run 'make reembed'."
+}

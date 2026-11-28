@@ -98,6 +98,17 @@ SYNTHETIC_VALUATION_FUND = SyntheticFund(
     nav="115.5000",
 )
 
+SYNTHETIC_DEBT_FUND = SyntheticFund(
+    scheme_code=999102,
+    name="FolioPilot Synthetic Debt Fund",
+    isin_growth="INF999102016",
+    isin_reinvest="INF999102024",
+    asset_class="debt",
+    sub_category="short-duration",
+    is_active=True,
+    nav="25.0000",
+)
+
 ALL_SYNTHETIC_FUNDS: list[SyntheticFund] = [
     SYNTHETIC_PPFC,
     SYNTHETIC_ISIN_FUND_A,
@@ -106,4 +117,5 @@ ALL_SYNTHETIC_FUNDS: list[SyntheticFund] = [
     SYNTHETIC_AMBIGUOUS_FUND_1,
     SYNTHETIC_AMBIGUOUS_FUND_2,
     SYNTHETIC_VALUATION_FUND,
+    SYNTHETIC_DEBT_FUND,
 ]

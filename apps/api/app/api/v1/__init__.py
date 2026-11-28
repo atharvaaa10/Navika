@@ -4,6 +4,7 @@ from fastapi import APIRouter
 
 from app.api.v1.assistant import router as assistant_router
 from app.api.v1.auth import router as auth_router
+from app.api.v1.documents import router as documents_router
 from app.api.v1.funds import router as funds_router
 from app.api.v1.goals import router as goals_router
 from app.api.v1.health import router as health_router
@@ -30,6 +31,7 @@ v1_router.include_router(rebalance_router)
 v1_router.include_router(risk_router)
 v1_router.include_router(goals_router)
 v1_router.include_router(assistant_router)
+v1_router.include_router(documents_router)
 
 
 __all__ = ["v1_router"]

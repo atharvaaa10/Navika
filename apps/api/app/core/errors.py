@@ -531,6 +531,105 @@ class GoalParseFailedError(ValidationError):
         self.code = "GOAL_PARSE_FAILED"
 
 
+# --- Document RAG Domain Errors (Phase 8) ---
+
+
+class DocumentNotFoundError(NotFoundError):
+    """Document not found or belongs to another user (HTTP 404)."""
+
+    def __init__(self, message: str = "Document not found", details: Any = None) -> None:
+        super().__init__(message=message, details=details)
+        self.code = "DOCUMENT_NOT_FOUND"
+
+
+class DocumentFileInvalidError(ValidationError):
+    """Uploaded document failed PDF validation checks (HTTP 422)."""
+
+    def __init__(
+        self,
+        message: str = "Uploaded document file is invalid",
+        details: Any = None,
+    ) -> None:
+        super().__init__(message=message, details=details)
+        self.code = "DOCUMENT_FILE_INVALID"
+
+
+class DocumentTooLargeError(AppError):
+    """Uploaded document exceeds maximum allowed byte size (HTTP 413)."""
+
+    def __init__(
+        self,
+        message: str = "Document exceeds maximum allowed file size",
+        details: Any = None,
+    ) -> None:
+        super().__init__(
+            message=message,
+            code="DOCUMENT_TOO_LARGE",
+            status_code=413,
+            details=details,
+        )
+
+
+class DocumentDuplicateError(ConflictError):
+    """Identical document already uploaded by this user (HTTP 409)."""
+
+    def __init__(
+        self,
+        message: str = "An identical document has already been uploaded",
+        details: Any = None,
+    ) -> None:
+        super().__init__(message=message, code="DOCUMENT_DUPLICATE", details=details)
+
+
+class DocumentLimitReachedError(ConflictError):
+    """User has reached maximum allowed documents or chunks (HTTP 409)."""
+
+    def __init__(
+        self,
+        message: str = "Document or chunk limit reached for this user",
+        details: Any = None,
+    ) -> None:
+        super().__init__(message=message, code="DOCUMENT_LIMIT_REACHED", details=details)
+
+
+class DocumentNotReadyError(ConflictError):
+    """Requested operation requires document status to be ready (HTTP 409)."""
+
+    def __init__(
+        self,
+        message: str = "Document is not ready yet",
+        details: Any = None,
+    ) -> None:
+        super().__init__(message=message, code="DOCUMENT_NOT_READY", details=details)
+
+
+class EmbeddingsNotConfiguredError(AppError):
+    """Embedding provider is not configured on the server (HTTP 503)."""
+
+    def __init__(
+        self,
+        message: str = "Embedding provider is not configured on this server",
+        details: Any = None,
+    ) -> None:
+        super().__init__(
+            message=message,
+            code="EMBEDDINGS_NOT_CONFIGURED",
+            status_code=503,
+            details=details,
+        )
+
+
+class EmbeddingModelChangedError(ConflictError):
+    """Configured embedding model differs from existing embedded chunks (HTTP 409)."""
+
+    def __init__(
+        self,
+        message: str = "Configured embedding model differs from existing chunks. Run 'make reembed'.",
+        details: Any = None,
+    ) -> None:
+        super().__init__(message=message, code="EMBEDDING_MODEL_CHANGED", details=details)
+
+
 def register_error_handlers(app: FastAPI) -> None:
     """Register custom exception handlers on the FastAPI application."""
 

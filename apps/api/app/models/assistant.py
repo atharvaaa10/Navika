@@ -83,6 +83,8 @@ class AssistantMessage(Base, UUIDPrimaryKeyMixin):
     ungrounded_numbers: Mapped[list[dict[str, Any]]] = mapped_column(
         JSONB, nullable=False, default=list, server_default="[]"
     )
+    citations: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB, nullable=True)
+    citation_issues: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB, nullable=True)
     prompt_version: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

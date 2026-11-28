@@ -8,7 +8,7 @@ from app.api import api_router
 from app.core.config import Settings, get_settings
 from app.core.errors import register_error_handlers
 from app.core.logging import get_logger, setup_logging
-from app.core.middleware import ImportUploadSizeLimitMiddleware, RequestIDAndLoggingMiddleware
+from app.core.middleware import RequestIDAndLoggingMiddleware, UploadSizeLimitMiddleware
 from app.core.redis import close_redis_client
 
 logger = get_logger("app.main")
@@ -48,11 +48,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
 
-    # Middleware: Request ID and structlog tracing (outermost execution)
-    app.add_middleware(RequestIDAndLoggingMiddleware)
+    # Middleware: Early per-route upload byte limiter (Phase 4 imports 2MB, Phase 8 documents 10MB)
+    app.add_middleware(UploadSizeLimitMiddleware)
 
-    # Middleware: Import upload early byte limiter (enforces 2MB max before spooling)
-    app.add_middleware(ImportUploadSizeLimitMiddleware)
+    # Middleware: Request ID and structlog tracing (outermost HTTP execution)
+    app.add_middleware(RequestIDAndLoggingMiddleware)
 
     # Middleware: CORS with strict credentials and explicit origins
     app.add_middleware(

@@ -1,17 +1,30 @@
-"""CLI entrypoints for manual operations: sync-nav, backfill-nav, and reclassify."""
+"""CLI entrypoints for manual operations: sync-nav, backfill-nav, reclassify, run-sips, embed-pending, reembed, seed-demo-docs."""
 
 import asyncio
+import datetime as dt
+import hashlib
 import sys
+from pathlib import Path
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.core.db import get_db_session
+from app.core.synthetic_funds import SYNTHETIC_DEBT_FUND, SYNTHETIC_VALUATION_FUND
 from app.models.fund import Fund
+from app.repositories.documents import DocumentRepository
 from app.repositories.funds import FundRepository
+from app.repositories.users import UserRepository
+from app.services.doc_pdf import validate_pdf_bytes
 from app.services.fund_classification import classify_fund
+from app.services.ingest_service import IngestService
 from app.services.nav_backfill import backfill_fund_nav_history
-from app.workers.tasks import execute_due_sip_installments, sync_amfi_nav
+from app.workers.tasks import (
+    _build_embedder_from_settings,
+    execute_due_sip_installments,
+    sync_amfi_nav,
+)
 
 
 def run_sync_nav() -> None:
@@ -146,11 +159,173 @@ def run_sips() -> None:
         print(f"  {k}: {v}")
 
 
+async def _async_embed_pending() -> None:
+    settings = get_settings()
+    embedder = _build_embedder_from_settings(settings)
+    if embedder is None:
+        print("Error: EMBEDDING_PROVIDER is 'none'. Configure an embedding provider first.")
+        sys.exit(1)
+    print(f"Embedding pending document chunks with model={embedder.model_name}...")
+    async for session in get_db_session():
+        res = await IngestService.embed_pending_all(
+            session, embedder, batch_size=settings.EMBEDDING_BATCH_SIZE
+        )
+        print("embed-pending completed:")
+        for k, v in res.items():
+            print(f"  {k}: {v}")
+        break
+
+
+def run_embed_pending() -> None:
+    asyncio.run(_async_embed_pending())
+
+
+async def _async_reembed() -> None:
+    settings = get_settings()
+    embedder = _build_embedder_from_settings(settings)
+    if embedder is None:
+        print("Error: EMBEDDING_PROVIDER is 'none'. Configure an embedding provider first.")
+        sys.exit(1)
+    print(f"Clearing all chunk embeddings and re-embedding with model={embedder.model_name}...")
+    async for session in get_db_session():
+        res = await IngestService.reembed_all(
+            session, embedder, batch_size=settings.EMBEDDING_BATCH_SIZE
+        )
+        print("reembed completed:")
+        for k, v in res.items():
+            print(f"  {k}: {v}")
+        break
+
+
+def run_reembed() -> None:
+    asyncio.run(_async_reembed())
+
+
+async def _async_seed_demo_docs(email: str) -> None:
+    settings = get_settings()
+    if settings.ENVIRONMENT == "production":
+        print("Error: seed-demo-docs is forbidden in production environment.")
+        sys.exit(1)
+
+    fixtures_dir = Path(__file__).resolve().parent.parent / "tests" / "fixtures" / "docs"
+    specs = [
+        (
+            "synthetic-growth-factsheet.pdf",
+            "Synthetic Growth Fund Factsheet",
+            "factsheet",
+            SYNTHETIC_VALUATION_FUND.scheme_code,
+            dt.date(2026, 9, 30),
+        ),
+        (
+            "synthetic-debt-factsheet.pdf",
+            "Synthetic Debt Fund Factsheet",
+            "factsheet",
+            SYNTHETIC_DEBT_FUND.scheme_code,
+            dt.date(2026, 9, 30),
+        ),
+        (
+            "synthetic-long-table.pdf",
+            "Synthetic Long Holdings Table",
+            "scheme_document",
+            None,
+            dt.date(2026, 9, 30),
+        ),
+    ]
+
+    async for session in get_db_session():
+        user = await UserRepository.get_by_email(session, email.strip().lower())
+        if user is None:
+            print(f"Error: User with email {email!r} not found.")
+            sys.exit(1)
+
+        now = dt.datetime.now(dt.UTC)
+        # Ensure synthetic funds exist
+        for sf in (SYNTHETIC_VALUATION_FUND, SYNTHETIC_DEBT_FUND):
+            existing_fund = await FundRepository.get_by_scheme_code(session, sf.scheme_code)
+            if existing_fund is None:
+                from decimal import Decimal
+
+                session.add(
+                    Fund(
+                        scheme_code=sf.scheme_code,
+                        isin_growth=sf.isin_growth,
+                        isin_reinvest=sf.isin_reinvest,
+                        name=sf.name,
+                        name_normalized=sf.name.lower(),
+                        amc="Synthetic AMC",
+                        category_raw=sf.sub_category,
+                        asset_class=sf.asset_class,
+                        sub_category=sf.sub_category,
+                        classification_source="category",
+                        plan_type="direct",
+                        option_type="growth",
+                        latest_nav=Decimal(sf.nav),
+                        latest_nav_date=dt.date(2026, 11, 1),
+                        is_active=True,
+                        is_tracked=False,
+                        first_seen_at=now,
+                        last_seen_at=now,
+                    )
+                )
+        await session.flush()
+
+        embedder = _build_embedder_from_settings(settings)
+        seeded = 0
+        for fname, title, doc_type, scheme_code, as_of_date in specs:
+            pdf_path = fixtures_dir / fname
+            if not pdf_path.exists():
+                print(f"Error: Missing fixture PDF at {pdf_path}. Run 'make doc-fixtures' first.")
+                sys.exit(1)
+            raw_bytes = pdf_path.read_bytes()
+            sha256 = hashlib.sha256(raw_bytes).hexdigest()
+            existing_doc = await DocumentRepository.get_by_user_sha256(session, user.id, sha256)
+            if existing_doc is not None:
+                print(f"  Skipping already seeded {fname} (id={existing_doc.id})")
+                continue
+
+            fund_id = None
+            if scheme_code is not None:
+                fund_obj = await FundRepository.get_by_scheme_code(session, scheme_code)
+                fund_id = fund_obj.id if fund_obj else None
+
+            pages = validate_pdf_bytes(raw_bytes)
+            doc = await DocumentRepository.create_with_upload(
+                session,
+                user_id=user.id,
+                fund_id=fund_id,
+                title=title,
+                doc_type=doc_type,
+                as_of_date=as_of_date,
+                filename=fname,
+                file_sha256=sha256,
+                file_size=len(raw_bytes),
+                page_count=pages,
+                raw_bytes=raw_bytes,
+                embedding_status="none" if embedder is None else "pending",
+            )
+            await session.commit()
+            res = await IngestService.process_document(session, doc.id, settings=settings)
+            if embedder is not None and res.get("status") == "ready":
+                await IngestService.embed_document_chunks(
+                    session, doc.id, embedder, batch_size=settings.EMBEDDING_BATCH_SIZE
+                )
+            seeded += 1
+            print(f"  Seeded {fname}: doc_id={doc.id}, result={res}")
+
+        print(f"seed-demo-docs finished ({seeded} newly seeded).")
+        break
+
+
+def run_seed_demo_docs(email: str) -> None:
+    asyncio.run(_async_seed_demo_docs(email))
+
+
 def main() -> None:
     if len(sys.argv) < 2:
         print(
             "Usage: python -m app.cli "
-            "[sync-nav | backfill-nav <scheme_code> | reclassify | run-sips]"
+            "[sync-nav | backfill-nav <scheme_code> | reclassify | run-sips | "
+            "embed-pending | reembed | seed-demo-docs <email>]"
         )
         sys.exit(1)
 
@@ -169,10 +344,20 @@ def main() -> None:
         run_reclassify()
     elif cmd == "run-sips":
         run_sips()
+    elif cmd == "embed-pending":
+        run_embed_pending()
+    elif cmd == "reembed":
+        run_reembed()
+    elif cmd == "seed-demo-docs":
+        if len(sys.argv) < 3 or not sys.argv[2].strip():
+            print("Error: Missing EMAIL argument. Usage: python -m app.cli seed-demo-docs <email>")
+            sys.exit(1)
+        run_seed_demo_docs(sys.argv[2])
     else:
         print(
             f"Unknown command '{cmd}'. "
-            "Available commands: sync-nav, backfill-nav, reclassify, run-sips"
+            "Available commands: sync-nav, backfill-nav, reclassify, run-sips, "
+            "embed-pending, reembed, seed-demo-docs"
         )
         sys.exit(1)
 

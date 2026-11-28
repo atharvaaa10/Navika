@@ -25,6 +25,24 @@ class ToolContext:
     session_factory: async_sessionmaker[AsyncSession]
     clock: datetime
     settings: Settings = field(default_factory=get_settings)
+    embedder: Any = None
+    _passage_store: list[dict[str, Any]] = field(default_factory=list, repr=False, compare=False)
+
+    def allocate_passage_numbers(self, passages: list[dict[str, Any]]) -> list[int]:
+        """Assign strictly increasing request-scoped passage numbers (1, 2, 3...) and record copies."""
+        assigned: list[int] = []
+        for p in passages:
+            n = len(self._passage_store) + 1
+            entry = dict(p)
+            entry["n"] = n
+            self._passage_store.append(entry)
+            assigned.append(n)
+        return assigned
+
+    @property
+    def collected_passages(self) -> list[dict[str, Any]]:
+        """Return all passages retrieved during this assistant request."""
+        return list(self._passage_store)
 
 
 ToolHandler = Callable[[Any, ToolContext], Coroutine[Any, Any, dict[str, Any]]]

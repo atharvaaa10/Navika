@@ -189,6 +189,7 @@ class AssistantService:
         content: str,
         clock: datetime,
         llm_client: LLMClient,
+        embedder: Any = None,
     ) -> AsyncGenerator[str, None]:
         """Validate limits, lock conversation, save user message, and stream assistant turn."""
         # 1. Check if assistant is configured
@@ -269,6 +270,7 @@ class AssistantService:
             session_factory=self.session_factory,
             clock=clock,
             settings=self.settings,
+            embedder=embedder,
         )
 
         try:

@@ -12,7 +12,6 @@ from app.ai.fake import FakeClient
 from app.ai.llm import StopReasonEvent, TextDeltaEvent, ToolCallEvent, UsageEvent
 from app.ai.tools.registry import Tool, ToolContext, ToolRegistry
 from app.core.config import Settings
-from app.core.constants import ASSISTANT_MAX_TOOL_ITERATIONS
 from app.models.user import User
 from app.repositories.assistant import AssistantRepository
 

@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.core.constants import ASSISTANT_MAX_MESSAGE_CHARS
 
@@ -58,8 +58,17 @@ class MessageResponse(BaseModel):
     status: str
     tool_trace: list[dict[str, Any]] = Field(default_factory=list)
     ungrounded_numbers: list[dict[str, Any]] = Field(default_factory=list)
+    citations: list[dict[str, Any]] = Field(default_factory=list)
+    citation_issues: list[dict[str, Any]] = Field(default_factory=list)
     prompt_version: int | None = None
     created_at: datetime
+
+    @field_validator(
+        "tool_trace", "ungrounded_numbers", "citations", "citation_issues", mode="before"
+    )
+    @classmethod
+    def _none_list_to_empty(cls, value: Any) -> Any:
+        return [] if value is None else value
 
 
 class ConversationDetailResponse(BaseModel):

@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Annotated
 
 if TYPE_CHECKING:
+    from app.ai.embeddings import EmbeddingClient
     from app.ai.llm import LLMClient
     from app.services.assistant_service import AssistantService
 
@@ -136,3 +137,36 @@ def get_assistant_service(
         redis_client=redis_client,
         settings=get_settings(),
     )
+
+
+def get_embedding_client() -> "EmbeddingClient | None":
+    """Provide configured EmbeddingClient instance or None when EMBEDDING_PROVIDER='none'."""
+    settings = get_settings()
+    provider = (settings.EMBEDDING_PROVIDER or "none").strip().lower()
+    if provider == "none":
+        return None
+    if provider == "fake":
+        from app.ai.embeddings import FakeEmbedder
+
+        return FakeEmbedder(
+            model=settings.EMBEDDING_MODEL or "fake-hash-64",
+            dimensions=settings.EMBEDDING_DIMENSIONS or 64,
+            doc_prefix=settings.EMBEDDING_DOC_PREFIX,
+            query_prefix=settings.EMBEDDING_QUERY_PREFIX,
+            input_max_chars=settings.EMBEDDING_INPUT_MAX_CHARS,
+        )
+    if provider == "openai_compat":
+        from app.ai.embeddings import OpenAICompatEmbedder
+
+        return OpenAICompatEmbedder(
+            base_url=settings.EMBEDDING_BASE_URL or "",
+            model=settings.EMBEDDING_MODEL or "",
+            api_key=settings.EMBEDDING_API_KEY,
+            dimensions=settings.EMBEDDING_DIMENSIONS,
+            doc_prefix=settings.EMBEDDING_DOC_PREFIX,
+            query_prefix=settings.EMBEDDING_QUERY_PREFIX,
+            batch_size=settings.EMBEDDING_BATCH_SIZE,
+            input_max_chars=settings.EMBEDDING_INPUT_MAX_CHARS,
+            timeout_s=settings.EMBEDDING_REQUEST_TIMEOUT_S,
+        )
+    return None

@@ -1173,7 +1173,9 @@ def generate_fixtures() -> dict[str, Any]:
                 "status": "complete",
                 "tool_trace": [],
                 "ungrounded_numbers": [],
-                "prompt_version": 1,
+                "citations": [],
+                "citation_issues": [],
+                "prompt_version": 2,
                 "created_at": "2026-11-24T10:00:00Z",
             },
             {
@@ -1192,7 +1194,20 @@ def generate_fixtures() -> dict[str, Any]:
                     }
                 ],
                 "ungrounded_numbers": [],
-                "prompt_version": 1,
+                "citations": [
+                    {
+                        "n": 1,
+                        "document_id": "66666666-6666-6666-6666-666666666661",
+                        "title": "Synthetic Growth Fund Factsheet",
+                        "page": 1,
+                        "section": "FUND OVERVIEW",
+                        "chunk_id": "77777777-7777-7777-7777-777777777771",
+                        "snippet": "Exit load: 1% if redeemed within 365 days of allotment; nil thereafter.",
+                        "as_of_date": "2026-09-30",
+                    }
+                ],
+                "citation_issues": [],
+                "prompt_version": 2,
                 "created_at": "2026-11-24T10:00:05Z",
             },
         ],
@@ -1256,6 +1271,19 @@ def generate_fixtures() -> dict[str, Any]:
                 "status": "complete",
                 "finish_reason": "stop",
                 "ungrounded_numbers": [],
+                "citations": [
+                    {
+                        "n": 1,
+                        "document_id": "66666666-6666-6666-6666-666666666661",
+                        "title": "Synthetic Growth Fund Factsheet",
+                        "page": 1,
+                        "section": "FUND OVERVIEW",
+                        "chunk_id": "77777777-7777-7777-7777-777777777771",
+                        "snippet": "Exit load: 1% if redeemed within 365 days of allotment; nil thereafter.",
+                        "as_of_date": "2026-09-30",
+                    }
+                ],
+                "citation_issues": [],
                 "usage": {
                     "input_tokens": 120,
                     "output_tokens": 25,
@@ -1293,6 +1321,145 @@ def generate_fixtures() -> dict[str, Any]:
     error_goal_parse_failed = {
         "code": "GOAL_PARSE_FAILED",
         "message": "Could not extract financial goal parameters from text",
+    }
+
+    # 8. Phase 8: Document RAG (executed with pure chunker + FakeEmbedder + FakeClient semantics)
+    doc_id = "66666666-6666-6666-6666-666666666661"
+    chunk_id = "77777777-7777-7777-7777-777777777771"
+
+    document_detail_data = {
+        "id": doc_id,
+        "title": "Synthetic Growth Fund Factsheet",
+        "doc_type": "factsheet",
+        "fund": {
+            "scheme_code": 999101,
+            "name": "FolioPilot Synthetic Valuation Fund",
+        },
+        "as_of_date": "2026-09-30",
+        "filename": "synthetic-growth-factsheet.pdf",
+        "file_size": 2765,
+        "page_count": 2,
+        "status": "ready",
+        "failure_code": None,
+        "chunk_count": 3,
+        "embedding_status": "done",
+        "embedding_model": "fake-hash-64",
+        "created_at": "2026-11-28T09:00:00Z",
+    }
+    documents_list_data = {
+        "items": [document_detail_data],
+        "has_more": False,
+    }
+    document_chunks_data = {
+        "items": [
+            {
+                "chunk_index": 0,
+                "page_number": 1,
+                "chunk_type": "text",
+                "section": "FUND OVERVIEW",
+                "text": "Exit load: 1% if redeemed within 365 days of allotment; nil thereafter.",
+                "char_count": 71,
+                "has_embedding": True,
+            },
+            {
+                "chunk_index": 2,
+                "page_number": 2,
+                "chunk_type": "table",
+                "section": "FUND OVERVIEW",
+                "text": "Holding | Weight (%)\nAlpha Ltd | 11.20\nBeta Ltd | 10.80",
+                "char_count": 56,
+                "has_embedding": True,
+            },
+        ],
+        "has_more": False,
+    }
+    document_search_results_data = {
+        "retrieval_mode": "hybrid",
+        "reason": None,
+        "flags": {"embedding_unavailable": False},
+        "passages": [
+            {
+                "chunk_id": chunk_id,
+                "document_id": doc_id,
+                "title": "Synthetic Growth Fund Factsheet",
+                "doc_type": "factsheet",
+                "scheme_code": 999101,
+                "fund_name": "FolioPilot Synthetic Valuation Fund",
+                "as_of_date": "2026-09-30",
+                "page": 1,
+                "section": "FUND OVERVIEW",
+                "chunk_type": "text",
+                "text": "Exit load: 1% if redeemed within 365 days of allotment; nil thereafter.",
+                "scores": {
+                    "rrf": "0.032522",
+                    "cosine": "0.7812",
+                    "keyword_overlap": "0.4000",
+                },
+            }
+        ],
+    }
+    document_search_no_docs_data = {
+        "retrieval_mode": "keyword_only",
+        "reason": "NO_DOCUMENTS",
+        "flags": {"embedding_unavailable": False},
+        "passages": [],
+    }
+    document_search_no_relevant_data = {
+        "retrieval_mode": "hybrid",
+        "reason": "NO_RELEVANT_DOCUMENTS",
+        "flags": {"embedding_unavailable": False},
+        "passages": [],
+    }
+    document_status_data = {
+        "embedding_provider": "fake",
+        "embedding_model": "fake-hash-64",
+        "retrieval_mode": "hybrid",
+        "documents_ready": 1,
+        "chunks_total": 3,
+        "chunks_embedded": 3,
+        "limits": {
+            "max_bytes": 10485760,
+            "max_pages": 60,
+            "max_chunks": 1500,
+            "max_documents_per_user": 50,
+            "max_chunks_per_user": 20000,
+            "uploads_per_hour": 20,
+        },
+    }
+
+    error_document_not_found = {
+        "code": "DOCUMENT_NOT_FOUND",
+        "message": "Document not found",
+    }
+    error_document_file_invalid = {
+        "code": "DOCUMENT_FILE_INVALID",
+        "message": "Uploaded file does not have a valid %PDF- signature",
+        "details": {"reason": "not_a_pdf"},
+    }
+    error_document_too_large = {
+        "code": "DOCUMENT_TOO_LARGE",
+        "message": "Upload exceeds maximum allowed size of 10485760 bytes",
+    }
+    error_document_duplicate = {
+        "code": "DOCUMENT_DUPLICATE",
+        "message": "An identical PDF has already been uploaded",
+        "details": {"existing_document_id": doc_id},
+    }
+    error_document_limit_reached = {
+        "code": "DOCUMENT_LIMIT_REACHED",
+        "message": "Maximum document limit (50) reached",
+    }
+    error_document_not_ready = {
+        "code": "DOCUMENT_NOT_READY",
+        "message": "Document is in 'queued' state and chunks are not available yet",
+    }
+    error_embeddings_not_configured = {
+        "code": "EMBEDDINGS_NOT_CONFIGURED",
+        "message": "No embedding provider configured on this server.",
+    }
+    error_embedding_model_changed = {
+        "code": "EMBEDDING_MODEL_CHANGED",
+        "message": "Configured embedding model differs from existing chunks. Run 'make reembed'.",
     }
 
     fixtures = {
@@ -1364,6 +1531,21 @@ def generate_fixtures() -> dict[str, Any]:
         "error-conversation-not-found.json": error_conversation_not_found,
         "error-conversation-full.json": error_conversation_full,
         "error-goal-parse-failed.json": error_goal_parse_failed,
+        "documents-list.json": documents_list_data,
+        "document-detail.json": document_detail_data,
+        "document-chunks.json": document_chunks_data,
+        "document-search-results.json": document_search_results_data,
+        "document-search-no-docs.json": document_search_no_docs_data,
+        "document-search-no-relevant.json": document_search_no_relevant_data,
+        "document-status.json": document_status_data,
+        "error-document-not-found.json": error_document_not_found,
+        "error-document-file-invalid.json": error_document_file_invalid,
+        "error-document-too-large.json": error_document_too_large,
+        "error-document-duplicate.json": error_document_duplicate,
+        "error-document-limit-reached.json": error_document_limit_reached,
+        "error-document-not-ready.json": error_document_not_ready,
+        "error-embeddings-not-configured.json": error_embeddings_not_configured,
+        "error-embedding-model-changed.json": error_embedding_model_changed,
     }
 
     for filename, content in fixtures.items():

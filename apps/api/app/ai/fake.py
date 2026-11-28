@@ -79,6 +79,53 @@ class FakeClient(LLMClient):
 
         user_lower = last_user_msg.lower()
 
+        # Document RAG Flow (Phase 8)
+        doc_triggers = (
+            "document",
+            "factsheet",
+            "expense ratio",
+            "exit load",
+            "holdings",
+            "aum",
+        )
+        if any(tok in user_lower for tok in doc_triggers):
+            if last_tool_msg and last_tool_msg.get("name") == "search_documents":
+                try:
+                    tool_data = json.loads(str(last_tool_msg.get("content") or "{}"))
+                    passages = tool_data.get("passages") or []
+                except Exception:
+                    passages = []
+
+                if passages and isinstance(passages, list):
+                    first = passages[0]
+                    p_text = str(first.get("text") or "").strip()
+                    p_num = int(first.get("n") or 1)
+                    # Extract first sentence safely without breaking decimals like 0.95%
+                    first_line = p_text.split("\n")[0].strip()
+                    sent_match = re.split(r"(?<!\d)\.(?:\s|$)", first_line, maxsplit=1)
+                    first_sent = (
+                        sent_match[0].strip()
+                        if sent_match and sent_match[0].strip()
+                        else first_line
+                    )
+                    ans = f"According to the document: {first_sent} [{p_num}]"
+                else:
+                    ans = "I could not find that in your uploaded documents."
+
+                yield TextDeltaEvent(text=ans)
+                yield UsageEvent(input_tokens=115, output_tokens=28, usage_estimated=False)
+                yield StopReasonEvent(reason="stop")
+            else:
+                yield ToolCallEvent(
+                    id="call_docs_1",
+                    name="search_documents",
+                    args_json=json.dumps({"query": last_user_msg[:300]}),
+                    index=0,
+                )
+                yield UsageEvent(input_tokens=55, output_tokens=18, usage_estimated=False)
+                yield StopReasonEvent(reason="tool_calls")
+            return
+
         # Valuation Flow
         if "worth" in user_lower or "valuation" in user_lower:
             if last_tool_msg:

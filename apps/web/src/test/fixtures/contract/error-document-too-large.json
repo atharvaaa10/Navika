@@ -1,0 +1,4 @@
+{
+  "code": "DOCUMENT_TOO_LARGE",
+  "message": "Upload exceeds maximum allowed size of 10485760 bytes"
+}

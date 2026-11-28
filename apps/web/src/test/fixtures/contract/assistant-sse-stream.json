@@ -41,6 +41,19 @@
       "status": "complete",
       "finish_reason": "stop",
       "ungrounded_numbers": [],
+      "citations": [
+        {
+          "n": 1,
+          "document_id": "66666666-6666-6666-6666-666666666661",
+          "title": "Synthetic Growth Fund Factsheet",
+          "page": 1,
+          "section": "FUND OVERVIEW",
+          "chunk_id": "77777777-7777-7777-7777-777777777771",
+          "snippet": "Exit load: 1% if redeemed within 365 days of allotment; nil thereafter.",
+          "as_of_date": "2026-09-30"
+        }
+      ],
+      "citation_issues": [],
       "usage": {
         "input_tokens": 120,
         "output_tokens": 25,

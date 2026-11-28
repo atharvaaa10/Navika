@@ -1,0 +1,4 @@
+{
+  "code": "EMBEDDINGS_NOT_CONFIGURED",
+  "message": "No embedding provider configured on this server."
+}

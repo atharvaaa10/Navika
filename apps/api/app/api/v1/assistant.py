@@ -8,12 +8,14 @@ from fastapi import APIRouter, Depends, Query, Response, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.ai.embeddings import EmbeddingClient
 from app.ai.llm import LLMClient
 from app.api.deps import (
     CurrentUser,
     get_assistant_service,
     get_clock,
     get_db_session,
+    get_embedding_client,
     get_llm_client,
 )
 from app.schemas.assistant import (
@@ -146,6 +148,7 @@ async def post_message(
     current_user: CurrentUser,
     service: Annotated[AssistantService, Depends(get_assistant_service)],
     llm_client: Annotated[LLMClient, Depends(get_llm_client)],
+    embedder: Annotated[EmbeddingClient | None, Depends(get_embedding_client)],
     clock: Annotated[datetime, Depends(get_clock)],
 ) -> StreamingResponse:
     """Send user message to conversation and stream assistant turn as Server-Sent Events."""
@@ -155,6 +158,7 @@ async def post_message(
         content=payload.content,
         clock=clock,
         llm_client=llm_client,
+        embedder=embedder,
     )
 
     return StreamingResponse(

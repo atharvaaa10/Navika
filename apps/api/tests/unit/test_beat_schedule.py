@@ -43,3 +43,9 @@ def test_beat_schedule_entries() -> None:
     assert isinstance(morning_sched, crontab)
     assert 0 in morning_sched.hour
     assert 30 in morning_sched.minute
+
+    assert "purge-stale-document-uploads-daily" in CELERY_BEAT_SCHEDULE
+    purge_entry = CELERY_BEAT_SCHEDULE["purge-stale-document-uploads-daily"]
+    assert purge_entry["task"] == "purge_stale_document_uploads"
+    purge_sched = purge_entry["schedule"]
+    assert isinstance(purge_sched, crontab)

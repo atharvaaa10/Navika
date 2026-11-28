@@ -312,6 +312,21 @@ All API responses must strictly follow the standard envelope:
   - `CONVERSATION_FULL` (HTTP 409): Conversation reached maximum 200 messages.
   - `GOAL_PARSE_FAILED` (HTTP 422): Natural-language goal parser could not extract required parameters.
 
+- **Document RAG & Retrieval Conventions (Phase 8)**:
+  - **Privacy & Ownership**: Uploaded documents and chunks are strictly private to `user_id`; cross-user requests return `404 DOCUMENT_NOT_FOUND`.
+  - **Pure vs Float Boundary**: Money, NAVs, and percentages remain `Decimal` / `NUMERIC` forever. The sole permitted float exception is vector embeddings and similarity/RRF ranking scores (`vector`, `cosine`, `rrf`, `keyword_overlap`, formatted as strings on API boundaries via `str` formatting).
+  - **Untrusted Document Data**: Extracted text from PDFs is always passed inside tool results marked `"untrusted": true`. Raw passage `"text"` is NEVER stored in `AssistantMessage.tool_trace`, emitted in SSE `tool_result` events, or written to `AssistantRequest` audit logs.
+  - **Upload Limits**: Shared `UploadSizeLimitMiddleware` enforces route-specific caps (`2 MB` -> `IMPORT_FILE_TOO_LARGE` for Excel imports; `10 MB` -> `DOCUMENT_TOO_LARGE` for PDF uploads).
+  - **Error Codes**:
+    - `DOCUMENT_NOT_FOUND` (HTTP 404)
+    - `DOCUMENT_FILE_INVALID` (HTTP 422)
+    - `DOCUMENT_TOO_LARGE` (HTTP 413)
+    - `DOCUMENT_DUPLICATE` (HTTP 409)
+    - `DOCUMENT_LIMIT_REACHED` (HTTP 409)
+    - `DOCUMENT_NOT_READY` (HTTP 409)
+    - `EMBEDDINGS_NOT_CONFIGURED` (HTTP 503)
+    - `EMBEDDING_MODEL_CHANGED` (HTTP 409)
+
 
 
 

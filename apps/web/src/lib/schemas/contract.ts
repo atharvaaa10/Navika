@@ -941,6 +941,25 @@ export const ConversationListResponseSchema = z.object({
 });
 export type ConversationListResponse = z.infer<typeof ConversationListResponseSchema>;
 
+export const CitationItemSchema = z.object({
+  n: z.number(),
+  document_id: z.string().uuid().nullable().optional(),
+  title: z.string().nullable().optional(),
+  page: z.number().nullable().optional(),
+  section: z.string().nullable().optional(),
+  chunk_id: z.string().uuid().nullable().optional(),
+  snippet: z.string(),
+  as_of_date: z.string().nullable().optional(),
+});
+export type CitationItem = z.infer<typeof CitationItemSchema>;
+
+export const CitationIssueSchema = z.object({
+  code: z.enum(["INVALID_MARKER", "NO_CITATIONS"]),
+  marker: z.number().nullable().optional(),
+  message: z.string(),
+});
+export type CitationIssue = z.infer<typeof CitationIssueSchema>;
+
 export const AssistantMessageSchema = z.object({
   id: z.string().uuid(),
   conversation_id: z.string().uuid(),
@@ -949,6 +968,8 @@ export const AssistantMessageSchema = z.object({
   status: z.enum(["complete", "incomplete", "error"]),
   tool_trace: z.array(z.record(z.unknown())).default([]),
   ungrounded_numbers: z.array(z.record(z.unknown())).default([]),
+  citations: z.array(CitationItemSchema).default([]),
+  citation_issues: z.array(CitationIssueSchema).default([]),
   prompt_version: z.number().nullable().optional(),
   created_at: z.string(),
 });
@@ -1036,6 +1057,8 @@ export const SSEResultSchema = z.discriminatedUnion("event", [
       status: z.enum(["complete", "incomplete", "error"]),
       finish_reason: z.string(),
       ungrounded_numbers: z.array(z.record(z.unknown())),
+      citations: z.array(CitationItemSchema).default([]),
+      citation_issues: z.array(CitationIssueSchema).default([]),
       usage: z.object({
         input_tokens: z.number(),
         output_tokens: z.number(),
@@ -1095,6 +1118,162 @@ export const GoalParseFailedErrorSchema = z.object({
   message: z.string(),
   details: z.unknown().optional(),
 });
+
+// -------------------------------------------------------------
+// Phase 8: Document RAG Schemas
+// -------------------------------------------------------------
+export const DocumentFundSummarySchema = z.object({
+  scheme_code: z.number(),
+  name: z.string(),
+});
+export type DocumentFundSummary = z.infer<typeof DocumentFundSummarySchema>;
+
+export const DocumentSummarySchema = z.object({
+  id: z.string().uuid(),
+  title: z.string(),
+  doc_type: z.enum(["factsheet", "scheme_document", "other"]),
+  fund: DocumentFundSummarySchema.nullable(),
+  as_of_date: z.string().nullable(),
+  filename: z.string(),
+  file_size: z.number(),
+  page_count: z.number().nullable(),
+  status: z.enum(["queued", "processing", "ready", "failed"]),
+  failure_code: z.string().nullable(),
+  chunk_count: z.number(),
+  embedding_status: z.enum(["none", "pending", "done", "failed"]),
+  embedding_model: z.string().nullable(),
+  created_at: z.string(),
+});
+export type DocumentSummary = z.infer<typeof DocumentSummarySchema>;
+
+export const DocumentListResponseSchema = z.object({
+  items: z.array(DocumentSummarySchema),
+  has_more: z.boolean(),
+});
+export type DocumentListResponse = z.infer<typeof DocumentListResponseSchema>;
+
+export const DocumentChunkSchema = z.object({
+  chunk_index: z.number(),
+  page_number: z.number(),
+  chunk_type: z.enum(["text", "table"]),
+  section: z.string().nullable(),
+  text: z.string(),
+  char_count: z.number(),
+  has_embedding: z.boolean(),
+});
+export type DocumentChunk = z.infer<typeof DocumentChunkSchema>;
+
+export const DocumentChunkListResponseSchema = z.object({
+  items: z.array(DocumentChunkSchema),
+  has_more: z.boolean(),
+});
+export type DocumentChunkListResponse = z.infer<typeof DocumentChunkListResponseSchema>;
+
+export const PassageScoresSchema = z.object({
+  rrf: z.string(),
+  cosine: z.string().nullable(),
+  keyword_overlap: z.string(),
+});
+export type PassageScores = z.infer<typeof PassageScoresSchema>;
+
+export const DocumentSearchPassageSchema = z.object({
+  chunk_id: z.string().uuid(),
+  document_id: z.string().uuid(),
+  title: z.string(),
+  doc_type: z.string(),
+  scheme_code: z.number().nullable(),
+  fund_name: z.string().nullable(),
+  as_of_date: z.string().nullable(),
+  page: z.number(),
+  section: z.string().nullable(),
+  chunk_type: z.enum(["text", "table"]),
+  text: z.string(),
+  scores: PassageScoresSchema,
+});
+export type DocumentSearchPassage = z.infer<typeof DocumentSearchPassageSchema>;
+
+export const DocumentSearchFlagsSchema = z.object({
+  embedding_unavailable: z.boolean(),
+});
+export type DocumentSearchFlags = z.infer<typeof DocumentSearchFlagsSchema>;
+
+export const DocumentSearchResponseSchema = z.object({
+  retrieval_mode: z.enum(["hybrid", "keyword_only"]),
+  reason: z.enum(["NO_DOCUMENTS", "NO_RELEVANT_DOCUMENTS"]).nullable(),
+  flags: DocumentSearchFlagsSchema,
+  passages: z.array(DocumentSearchPassageSchema),
+});
+export type DocumentSearchResponse = z.infer<typeof DocumentSearchResponseSchema>;
+
+export const DocumentLimitsSchema = z.object({
+  max_bytes: z.number(),
+  max_pages: z.number(),
+  max_chunks: z.number(),
+  max_documents_per_user: z.number(),
+  max_chunks_per_user: z.number(),
+  uploads_per_hour: z.number(),
+});
+export type DocumentLimits = z.infer<typeof DocumentLimitsSchema>;
+
+export const DocumentStatusResponseSchema = z.object({
+  embedding_provider: z.string(),
+  embedding_model: z.string().nullable(),
+  retrieval_mode: z.enum(["hybrid", "keyword_only"]),
+  documents_ready: z.number(),
+  chunks_total: z.number(),
+  chunks_embedded: z.number(),
+  limits: DocumentLimitsSchema,
+});
+export type DocumentStatusResponse = z.infer<typeof DocumentStatusResponseSchema>;
+
+export const DocumentNotFoundErrorSchema = z.object({
+  code: z.literal("DOCUMENT_NOT_FOUND"),
+  message: z.string(),
+  details: z.unknown().optional(),
+});
+
+export const DocumentFileInvalidErrorSchema = z.object({
+  code: z.literal("DOCUMENT_FILE_INVALID"),
+  message: z.string(),
+  details: z.unknown().optional(),
+});
+
+export const DocumentTooLargeErrorSchema = z.object({
+  code: z.literal("DOCUMENT_TOO_LARGE"),
+  message: z.string(),
+  details: z.unknown().optional(),
+});
+
+export const DocumentDuplicateErrorSchema = z.object({
+  code: z.literal("DOCUMENT_DUPLICATE"),
+  message: z.string(),
+  details: z.unknown().optional(),
+});
+
+export const DocumentLimitReachedErrorSchema = z.object({
+  code: z.literal("DOCUMENT_LIMIT_REACHED"),
+  message: z.string(),
+  details: z.unknown().optional(),
+});
+
+export const DocumentNotReadyErrorSchema = z.object({
+  code: z.literal("DOCUMENT_NOT_READY"),
+  message: z.string(),
+  details: z.unknown().optional(),
+});
+
+export const EmbeddingsNotConfiguredErrorSchema = z.object({
+  code: z.literal("EMBEDDINGS_NOT_CONFIGURED"),
+  message: z.string(),
+  details: z.unknown().optional(),
+});
+
+export const EmbeddingModelChangedErrorSchema = z.object({
+  code: z.literal("EMBEDDING_MODEL_CHANGED"),
+  message: z.string(),
+  details: z.unknown().optional(),
+});
+
 
 
 

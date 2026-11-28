@@ -13,14 +13,17 @@ from sqlalchemy.pool import NullPool
 
 from app.clients.amfi import AmfiClient, AmfiFetchError
 from app.clients.mfapi import MfapiClient, MfapiFetchError
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
+from app.core.constants import DOCUMENT_PROCESSING_TIMEOUT_MIN, DOCUMENT_STALE_UPLOAD_HOURS
 from app.core.logging import get_logger
 from app.core.redis_lock import acquire_lock, release_lock
+from app.repositories.documents import DocumentRepository
 from app.repositories.funds import FundRepository
 from app.repositories.imports import ImportRepository
 from app.repositories.refresh_tokens import RefreshTokenRepository
 from app.repositories.sync_runs import SyncRunRepository
 from app.services.fund_sync import sync_amfi_funds_and_nav
+from app.services.ingest_service import IngestService
 from app.services.nav_backfill import backfill_fund_nav_history
 from app.services.sip_executor import SipExecutor
 from app.workers.celery_app import celery_app
@@ -371,3 +374,219 @@ async def _async_purge_expired_import_previews(db_url: str | None = None) -> int
 def purge_expired_import_previews(db_url: str | None = None) -> int:
     """Daily Celery Beat task to purge expired transaction import previews."""
     return asyncio.run(_async_purge_expired_import_previews(db_url=db_url))
+
+
+def _build_embedder_from_settings(settings: Settings) -> Any:
+    """Instantiate configured EmbeddingClient or return None when EMBEDDING_PROVIDER='none'."""
+    provider = (settings.EMBEDDING_PROVIDER or "none").strip().lower()
+    if provider == "none":
+        return None
+    if provider == "fake":
+        from app.ai.embeddings import FakeEmbedder
+
+        return FakeEmbedder(
+            model=settings.EMBEDDING_MODEL or "fake-hash-64",
+            dimensions=settings.EMBEDDING_DIMENSIONS or 64,
+            doc_prefix=settings.EMBEDDING_DOC_PREFIX,
+            query_prefix=settings.EMBEDDING_QUERY_PREFIX,
+            input_max_chars=settings.EMBEDDING_INPUT_MAX_CHARS,
+        )
+    if provider == "openai_compat":
+        from app.ai.embeddings import OpenAICompatEmbedder
+
+        return OpenAICompatEmbedder(
+            base_url=settings.EMBEDDING_BASE_URL or "",
+            model=settings.EMBEDDING_MODEL or "",
+            api_key=settings.EMBEDDING_API_KEY,
+            dimensions=settings.EMBEDDING_DIMENSIONS,
+            doc_prefix=settings.EMBEDDING_DOC_PREFIX,
+            query_prefix=settings.EMBEDDING_QUERY_PREFIX,
+            batch_size=settings.EMBEDDING_BATCH_SIZE,
+            input_max_chars=settings.EMBEDDING_INPUT_MAX_CHARS,
+            timeout_s=settings.EMBEDDING_REQUEST_TIMEOUT_S,
+        )
+    return None
+
+
+async def _async_process_document(
+    document_id_str: str,
+    *,
+    db_url: str | None = None,
+    redis_url: str | None = None,
+    embedder: Any = None,
+) -> dict[str, Any]:
+    """Async execution wrapper for processing a staged PDF upload."""
+    target_db = _get_target_db_url(db_url)
+    target_redis = _get_target_redis_url(redis_url)
+    settings = get_settings()
+
+    try:
+        doc_id = UUID(document_id_str)
+    except ValueError:
+        return {"status": "failed", "error": f"Invalid UUID: {document_id_str}"}
+
+    engine = create_async_engine(target_db, poolclass=NullPool)
+    session_factory = async_sessionmaker(
+        bind=engine,
+        class_=AsyncSession,
+        expire_on_commit=False,
+    )
+    redis_pool = ConnectionPool.from_url(target_redis, encoding="utf-8", decode_responses=True)
+    redis_client = Redis(connection_pool=redis_pool)
+
+    try:
+        async with session_factory() as session:
+            ingest_res = await IngestService.process_document(
+                session, doc_id, redis_client=redis_client, settings=settings
+            )
+
+        if ingest_res.get("status") == "ready" and ingest_res.get("embedding_status") == "pending":
+            active_embedder = (
+                embedder if embedder is not None else _build_embedder_from_settings(settings)
+            )
+            if active_embedder is not None:
+                try:
+                    embed_document.delay(document_id_str)
+                except Exception as exc:
+                    logger.warning(
+                        "Could not enqueue embed_document after ingest; embedding remains pending",
+                        document_id=document_id_str,
+                        error=str(exc),
+                    )
+        return ingest_res
+    finally:
+        await redis_client.aclose()
+        await redis_pool.disconnect()
+        await engine.dispose()
+
+
+@celery_app.task(  # type: ignore[untyped-decorator]
+    name="process_document",
+    bind=True,
+    max_retries=1,
+    default_retry_delay=15,
+    soft_time_limit=120,
+    time_limit=150,
+)
+def process_document(
+    self: Task,
+    document_id_str: str,
+    db_url: str | None = None,
+    redis_url: str | None = None,
+) -> dict[str, Any]:
+    """Celery task to extract, clean, chunk, and store an uploaded PDF document."""
+    try:
+        return asyncio.run(
+            _async_process_document(document_id_str, db_url=db_url, redis_url=redis_url)
+        )
+    except (OSError, ConnectionError, TimeoutError) as exc:
+        logger.warning(
+            "Transient error processing document; retrying once",
+            document_id=document_id_str,
+            retry_count=self.request.retries,
+            error_type=type(exc).__name__,
+        )
+        raise self.retry(exc=exc) from exc
+
+
+async def _async_embed_document(
+    document_id_str: str,
+    *,
+    db_url: str | None = None,
+    embedder: Any = None,
+) -> dict[str, Any]:
+    """Async execution wrapper for batch-embedding a single document's chunks."""
+    target_db = _get_target_db_url(db_url)
+    settings = get_settings()
+    try:
+        doc_id = UUID(document_id_str)
+    except ValueError:
+        return {"status": "failed", "error": f"Invalid UUID: {document_id_str}"}
+
+    active_embedder = embedder if embedder is not None else _build_embedder_from_settings(settings)
+    if active_embedder is None:
+        return {"status": "skipped", "reason": "embeddings_not_configured"}
+
+    engine = create_async_engine(target_db, poolclass=NullPool)
+    session_factory = async_sessionmaker(
+        bind=engine,
+        class_=AsyncSession,
+        expire_on_commit=False,
+    )
+    try:
+        async with session_factory() as session:
+            return await IngestService.embed_document_chunks(
+                session,
+                doc_id,
+                active_embedder,
+                batch_size=settings.EMBEDDING_BATCH_SIZE,
+            )
+    finally:
+        await engine.dispose()
+
+
+@celery_app.task(  # type: ignore[untyped-decorator]
+    name="embed_document",
+    bind=True,
+    max_retries=1,
+    default_retry_delay=30,
+    soft_time_limit=180,
+    time_limit=210,
+)
+def embed_document(
+    self: Task,
+    document_id_str: str,
+    db_url: str | None = None,
+) -> dict[str, Any]:
+    """Celery task to generate and store chunk embeddings for one document."""
+    try:
+        return asyncio.run(_async_embed_document(document_id_str, db_url=db_url))
+    except (OSError, ConnectionError, TimeoutError) as exc:
+        logger.warning(
+            "Transient error embedding document; retrying once",
+            document_id=document_id_str,
+            retry_count=self.request.retries,
+            error_type=type(exc).__name__,
+        )
+        raise self.retry(exc=exc) from exc
+
+
+async def _async_purge_stale_document_uploads(
+    *,
+    db_url: str | None = None,
+    now_utc: datetime | None = None,
+) -> dict[str, int]:
+    """Remove old staging bytea rows and mark timed-out documents as failed."""
+    target_db = _get_target_db_url(db_url)
+    ref_now = now_utc or datetime.now(UTC)
+    stale_before = ref_now - timedelta(hours=DOCUMENT_STALE_UPLOAD_HOURS)
+    timeout_before = ref_now - timedelta(minutes=DOCUMENT_PROCESSING_TIMEOUT_MIN)
+
+    engine = create_async_engine(target_db, poolclass=NullPool)
+    session_factory = async_sessionmaker(
+        bind=engine,
+        class_=AsyncSession,
+        expire_on_commit=False,
+    )
+    try:
+        async with session_factory() as session:
+            purged, timed_out = await DocumentRepository.purge_stale_uploads_and_timeouts(
+                session,
+                stale_before=stale_before,
+                timeout_before=timeout_before,
+            )
+            await session.commit()
+            logger.info(
+                "purged_stale_document_uploads",
+                purged_uploads=purged,
+                timed_out_documents=timed_out,
+            )
+            return {"purged_uploads": purged, "timed_out_documents": timed_out}
+    finally:
+        await engine.dispose()
+
+
+@celery_app.task(name="purge_stale_document_uploads")  # type: ignore[untyped-decorator]
+def purge_stale_document_uploads(db_url: str | None = None) -> dict[str, int]:
+    """Daily Celery Beat task purging stale document staging uploads and timed-out jobs."""
+    return asyncio.run(_async_purge_stale_document_uploads(db_url=db_url))

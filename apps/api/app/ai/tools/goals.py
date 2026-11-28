@@ -90,10 +90,16 @@ async def handle_get_goal(args: GetGoalArgs, ctx: ToolContext) -> dict[str, Any]
 
 class ProjectGoalArgs(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    current_value: str = Field(description="Initial lump sum capital amount in INR (e.g. '100000.00')")
-    monthly_sip: str = Field(description="Monthly SIP investment contribution in INR (e.g. '10000.00')")
+    current_value: str = Field(
+        description="Initial lump sum capital amount in INR (e.g. '100000.00')"
+    )
+    monthly_sip: str = Field(
+        description="Monthly SIP investment contribution in INR (e.g. '10000.00')"
+    )
     target_amount: str = Field(description="Target goal corpus amount in INR (e.g. '250000.00')")
-    months: int | None = Field(default=None, description="Number of months remaining until target date (1 to 720)")
+    months: int | None = Field(
+        default=None, description="Number of months remaining until target date (1 to 720)"
+    )
     target_date: str | None = Field(default=None, description="Target calendar date YYYY-MM-DD")
 
 
@@ -103,7 +109,12 @@ async def handle_project_goal(args: ProjectGoalArgs, ctx: ToolContext) -> dict[s
         sip = Decimal(args.monthly_sip)
         target = Decimal(args.target_amount)
     except InvalidOperation as e:
-        return {"error": {"code": "INVALID_AMOUNT", "message": f"Invalid numeric amount in projection: {e}"}}
+        return {
+            "error": {
+                "code": "INVALID_AMOUNT",
+                "message": f"Invalid numeric amount in projection: {e}",
+            }
+        }
 
     if args.months is not None:
         n = args.months
@@ -112,9 +123,19 @@ async def handle_project_goal(args: ProjectGoalArgs, ctx: ToolContext) -> dict[s
             t_dt = date.fromisoformat(args.target_date)
             n = months_remaining(ctx.clock.date(), t_dt)
         except Exception as e:
-            return {"error": {"code": "INVALID_DATE", "message": f"Invalid target_date format or value: {e}"}}
+            return {
+                "error": {
+                    "code": "INVALID_DATE",
+                    "message": f"Invalid target_date format or value: {e}",
+                }
+            }
     else:
-        return {"error": {"code": "MISSING_HORIZON", "message": "Either 'months' or 'target_date' must be provided"}}
+        return {
+            "error": {
+                "code": "MISSING_HORIZON",
+                "message": "Either 'months' or 'target_date' must be provided",
+            }
+        }
 
     res = project(current_value=cur_val, monthly_sip=sip, target_amount=target, months=n)
     return {
@@ -125,7 +146,9 @@ async def handle_project_goal(args: ProjectGoalArgs, ctx: ToolContext) -> dict[s
         "required_sip": str(res.required_sip),
         "additional_monthly_needed": str(res.additional_monthly_needed),
         "progress_pct": str(res.progress_pct),
-        "status": "achieved" if cur_val >= target else ("on_track" if res.projected_value >= target else "off_track"),
+        "status": "achieved"
+        if cur_val >= target
+        else ("on_track" if res.projected_value >= target else "off_track"),
     }
 
 
@@ -149,4 +172,3 @@ project_goal_tool = Tool(
     args_model=ProjectGoalArgs,
     handler=handle_project_goal,
 )
-

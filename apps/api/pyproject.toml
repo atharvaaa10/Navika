@@ -22,6 +22,8 @@ dependencies = [
     "openpyxl>=3.1.5",
     "defusedxml>=0.7.1",
     "python-multipart>=0.0.20",
+    "pdfplumber==0.11.11",
+    "pgvector==0.5.1",
 ]
 
 [dependency-groups]
@@ -31,6 +33,7 @@ dev = [
     "hypothesis>=6.100.0",
     "ruff>=0.9.0",
     "mypy>=1.15.0",
+    "reportlab==5.1.2",
 ]
 
 [tool.ruff]
@@ -74,6 +77,12 @@ module = [
     "openpyxl",
     "openpyxl.*",
     "defusedxml",
+    "pdfplumber",
+    "pdfplumber.*",
+    "reportlab",
+    "reportlab.*",
+    "pgvector",
+    "pgvector.*",
 ]
 ignore_missing_imports = true
 

@@ -63,6 +63,12 @@ export function NavHeader() {
                 Goals
               </Link>
               <Link
+                href="/documents"
+                className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+              >
+                Documents
+              </Link>
+              <Link
                 href="/assistant"
                 className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
               >

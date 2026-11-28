@@ -56,13 +56,18 @@ describe("Assistant SSE Block Parser", () => {
 
   it("parses message_complete event", () => {
     const raw =
-      'event: message_complete\ndata: {"message_id":"11111111-1111-1111-1111-111111111111","status":"complete","finish_reason":"stop","ungrounded_numbers":[],"usage":{"input_tokens":120,"output_tokens":30,"latency_ms":450,"ttft_ms":110}}\n\n';
+      'event: message_complete\ndata: {"message_id":"11111111-1111-1111-1111-111111111111","status":"complete","finish_reason":"stop","ungrounded_numbers":[],"citations":[{"n":1,"document_id":"22222222-2222-2222-2222-222222222222","title":"Growth Factsheet","page":1,"section":"Exit Load","chunk_id":"33333333-3333-3333-3333-333333333333","snippet":"Exit load: 1% if redeemed within 12 months.","as_of_date":"2026-10-31"}],"citation_issues":[{"code":"INVALID_MARKER","marker":9,"message":"Marker [9] has no matching retrieved source."}],"usage":{"input_tokens":120,"output_tokens":30,"latency_ms":450,"ttft_ms":110}}\n\n';
     const result = parseSSEBlock(raw);
     expect(result).not.toBeNull();
     expect(result?.event).toBe("message_complete");
     if (result?.event === "message_complete") {
       expect(result.data.status).toBe("complete");
       expect(result.data.usage.latency_ms).toBe(450);
+      expect(result.data.citations).toHaveLength(1);
+      expect(result.data.citations[0]?.n).toBe(1);
+      expect(result.data.citations[0]?.snippet).toContain("12 months");
+      expect(result.data.citation_issues).toHaveLength(1);
+      expect(result.data.citation_issues[0]?.code).toBe("INVALID_MARKER");
     }
   });
 

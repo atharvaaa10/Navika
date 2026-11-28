@@ -113,7 +113,8 @@ async def test_session(test_infra: None) -> AsyncGenerator[AsyncSession, None]:
     async with _test_engine.begin() as conn:
         await conn.execute(
             text(
-                "TRUNCATE TABLE assistant_requests, assistant_messages, assistant_conversations, "
+                "TRUNCATE TABLE document_uploads, document_chunks, documents, "
+                "assistant_requests, assistant_messages, assistant_conversations, "
                 "goal_sips, goal_portfolios, goals, "
                 "transaction_import_rows, transaction_imports, "
                 "transactions, sip_installments, sip_pauses, sips, "
@@ -129,7 +130,8 @@ async def test_session(test_infra: None) -> AsyncGenerator[AsyncSession, None]:
     async with _test_engine.begin() as conn:
         await conn.execute(
             text(
-                "TRUNCATE TABLE assistant_requests, assistant_messages, assistant_conversations, "
+                "TRUNCATE TABLE document_uploads, document_chunks, documents, "
+                "assistant_requests, assistant_messages, assistant_conversations, "
                 "goal_sips, goal_portfolios, goals, "
                 "transaction_import_rows, transaction_imports, "
                 "transactions, sip_installments, sip_pauses, sips, "

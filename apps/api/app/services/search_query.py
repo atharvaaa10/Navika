@@ -92,3 +92,127 @@ def parse_search_query(query: str) -> ParsedSearchQuery:
         isin=None,
         tokens=tokens,
     )
+
+
+# ----------------------------------------------------------------------
+# Document RAG Query Tokenizer & Pure Postgres `simple` TSQuery Builder
+# ----------------------------------------------------------------------
+
+DOC_QUERY_MAX_CHARS: int = 300
+
+DOC_STOPWORDS: frozenset[str] = frozenset(
+    {
+        "what",
+        "which",
+        "who",
+        "whom",
+        "whose",
+        "where",
+        "when",
+        "why",
+        "how",
+        "much",
+        "many",
+        "does",
+        "do",
+        "did",
+        "is",
+        "are",
+        "was",
+        "were",
+        "be",
+        "been",
+        "being",
+        "the",
+        "a",
+        "an",
+        "of",
+        "for",
+        "in",
+        "on",
+        "to",
+        "my",
+        "me",
+        "i",
+        "tell",
+        "about",
+        "give",
+        "show",
+        "please",
+        "can",
+        "could",
+        "would",
+        "should",
+        "with",
+        "from",
+        "by",
+        "at",
+        "as",
+        "it",
+        "its",
+        "this",
+        "that",
+        "these",
+        "those",
+        "and",
+        "or",
+        "but",
+        "not",
+        "no",
+        "if",
+        "than",
+        "then",
+        "into",
+        "out",
+        "up",
+        "down",
+        "over",
+        "under",
+        "between",
+        "through",
+        "have",
+        "has",
+        "had",
+        "will",
+        "shall",
+        "may",
+        "might",
+        "you",
+        "your",
+        "we",
+        "our",
+        "they",
+        "their",
+        "them",
+    }
+)
+
+_DOC_TOKEN_RE = re.compile(r"[a-z0-9]+(?:\.[0-9]+)?")
+
+
+def tokenize_retrieval_text(text: str, *, max_chars: int | None = None) -> list[str]:
+    """Lowercase, extract [a-z0-9]+(\\.[0-9]+)? tokens, and remove stopwords."""
+    scoped = text[:max_chars] if max_chars is not None else text
+    raw_tokens = _DOC_TOKEN_RE.findall(scoped.lower())
+    return [tok for tok in raw_tokens if tok not in DOC_STOPWORDS]
+
+
+def tokenize_retrieval_query(query: str, *, max_chars: int = DOC_QUERY_MAX_CHARS) -> list[str]:
+    """Tokenize retrieval query preserving distinct token order capped at max_chars."""
+    tokens = tokenize_retrieval_text(query, max_chars=max_chars)
+    seen: set[str] = set()
+    unique: list[str] = []
+    for tok in tokens:
+        if tok not in seen:
+            seen.add(tok)
+            unique.append(tok)
+    return unique
+
+
+def build_simple_tsquery(query: str, *, max_chars: int = DOC_QUERY_MAX_CHARS) -> str:
+    """Build a safe PostgreSQL to_tsquery('simple', ...) expression joined with OR."""
+    tokens = tokenize_retrieval_query(query, max_chars=max_chars)
+    if not tokens:
+        return ""
+    quoted_terms = [f"'{tok.replace(chr(39), chr(39) * 2)}'" for tok in tokens]
+    return " | ".join(quoted_terms)

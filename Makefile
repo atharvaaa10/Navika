@@ -1,4 +1,4 @@
-.PHONY: up down logs migrate makemigration test test-api test-web lint format typecheck shell-api psql rebuild-web rebuild-python smoke sync-nav backfill-nav reclassify contract e2e run-sips import-fixtures
+.PHONY: up down logs migrate makemigration test test-api test-web lint format typecheck shell-api psql rebuild-web rebuild-python smoke sync-nav backfill-nav reclassify contract e2e run-sips import-fixtures embed-pending reembed seed-demo-docs doc-fixtures
 
 # Default docker compose command
 DC = docker compose
@@ -73,5 +73,17 @@ run-sips:
 
 import-fixtures:
 	$(DC) exec api python scripts/generate_import_fixtures.py
+
+doc-fixtures:
+	$(DC) exec api python scripts/generate_doc_fixtures.py
+
+embed-pending:
+	$(DC) exec api python -m app.cli embed-pending
+
+reembed:
+	$(DC) exec api python -m app.cli reembed
+
+seed-demo-docs:
+	$(DC) exec api python -m app.cli seed-demo-docs "$(EMAIL)"
 
 

@@ -8,8 +8,8 @@ from app.ai.sse import format_sse_event, format_sse_heartbeat
 
 def test_system_prompt_version_and_disclaimer() -> None:
     """Verify prompt versioning and educational boundaries."""
-    assert PROMPT_VERSION == 1
-    assert "Prompt Version: 1" in SYSTEM_PROMPT
+    assert PROMPT_VERSION == 2
+    assert "Prompt Version: 2" in SYSTEM_PROMPT
     assert "You do NOT provide financial, tax, or legal advice" in SYSTEM_PROMPT
     assert len(ASSISTANT_DISCLAIMER) > 20
 

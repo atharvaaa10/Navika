@@ -1,5 +1,6 @@
 """FolioPilot AI Assistant read-only tool registry initialization."""
 
+from app.ai.tools.documents import list_documents_tool, search_documents_tool
 from app.ai.tools.funds import get_fund_tool, search_funds_tool
 from app.ai.tools.goals import get_goal_tool, list_goals_tool, project_goal_tool
 from app.ai.tools.portfolios import get_holdings_tool, list_portfolios_tool
@@ -32,6 +33,8 @@ def create_default_tool_registry() -> ToolRegistry:
     registry.register(list_transactions_tool)
     registry.register(search_funds_tool)
     registry.register(get_fund_tool)
+    registry.register(search_documents_tool)
+    registry.register(list_documents_tool)
     return registry
 
 

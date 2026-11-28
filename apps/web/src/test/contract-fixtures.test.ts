@@ -61,6 +61,19 @@ import {
   ConversationNotFoundErrorSchema,
   ConversationFullErrorSchema,
   GoalParseFailedErrorSchema,
+  DocumentListResponseSchema,
+  DocumentSummarySchema,
+  DocumentChunkListResponseSchema,
+  DocumentSearchResponseSchema,
+  DocumentStatusResponseSchema,
+  DocumentNotFoundErrorSchema,
+  DocumentFileInvalidErrorSchema,
+  DocumentTooLargeErrorSchema,
+  DocumentDuplicateErrorSchema,
+  DocumentLimitReachedErrorSchema,
+  DocumentNotReadyErrorSchema,
+  EmbeddingsNotConfiguredErrorSchema,
+  EmbeddingModelChangedErrorSchema,
   validateContract,
 } from "@/lib/schemas/contract";
 
@@ -132,6 +145,21 @@ import errorConversationLimitReachedFixture from "./fixtures/contract/error-conv
 import errorConversationNotFoundFixture from "./fixtures/contract/error-conversation-not-found.json";
 import errorConversationFullFixture from "./fixtures/contract/error-conversation-full.json";
 import errorGoalParseFailedFixture from "./fixtures/contract/error-goal-parse-failed.json";
+import documentsListFixture from "./fixtures/contract/documents-list.json";
+import documentDetailFixture from "./fixtures/contract/document-detail.json";
+import documentChunksFixture from "./fixtures/contract/document-chunks.json";
+import documentSearchResultsFixture from "./fixtures/contract/document-search-results.json";
+import documentSearchNoDocsFixture from "./fixtures/contract/document-search-no-docs.json";
+import documentSearchNoRelevantFixture from "./fixtures/contract/document-search-no-relevant.json";
+import documentStatusFixture from "./fixtures/contract/document-status.json";
+import errorDocumentNotFoundFixture from "./fixtures/contract/error-document-not-found.json";
+import errorDocumentFileInvalidFixture from "./fixtures/contract/error-document-file-invalid.json";
+import errorDocumentTooLargeFixture from "./fixtures/contract/error-document-too-large.json";
+import errorDocumentDuplicateFixture from "./fixtures/contract/error-document-duplicate.json";
+import errorDocumentLimitReachedFixture from "./fixtures/contract/error-document-limit-reached.json";
+import errorDocumentNotReadyFixture from "./fixtures/contract/error-document-not-ready.json";
+import errorEmbeddingsNotConfiguredFixture from "./fixtures/contract/error-embeddings-not-configured.json";
+import errorEmbeddingModelChangedFixture from "./fixtures/contract/error-embedding-model-changed.json";
 
 
 
@@ -666,6 +694,101 @@ describe("Committed Contract Fixtures Validation", () => {
       GoalParseFailedErrorSchema,
       errorGoalParseFailedFixture,
       "error-goal-parse-failed.json",
+    );
+  });
+
+  it("validates Phase 8 document RAG fixtures", () => {
+    const docsList = validateContract(
+      DocumentListResponseSchema,
+      documentsListFixture,
+      "documents-list.json",
+    );
+    expect(docsList.items.length).toBe(1);
+
+    const docDetail = validateContract(
+      DocumentSummarySchema,
+      documentDetailFixture,
+      "document-detail.json",
+    );
+    expect(docDetail.status).toBe("ready");
+
+    const chunks = validateContract(
+      DocumentChunkListResponseSchema,
+      documentChunksFixture,
+      "document-chunks.json",
+    );
+    expect(chunks.items.length).toBe(2);
+
+    const searchHits = validateContract(
+      DocumentSearchResponseSchema,
+      documentSearchResultsFixture,
+      "document-search-results.json",
+    );
+    expect(searchHits.passages.length).toBe(1);
+    expect(searchHits.reason).toBeNull();
+
+    const searchNoDocs = validateContract(
+      DocumentSearchResponseSchema,
+      documentSearchNoDocsFixture,
+      "document-search-no-docs.json",
+    );
+    expect(searchNoDocs.reason).toBe("NO_DOCUMENTS");
+
+    const searchNoRel = validateContract(
+      DocumentSearchResponseSchema,
+      documentSearchNoRelevantFixture,
+      "document-search-no-relevant.json",
+    );
+    expect(searchNoRel.reason).toBe("NO_RELEVANT_DOCUMENTS");
+
+    const docStatus = validateContract(
+      DocumentStatusResponseSchema,
+      documentStatusFixture,
+      "document-status.json",
+    );
+    expect(docStatus.retrieval_mode).toBe("hybrid");
+  });
+
+  it("validates Phase 8 document error fixtures", () => {
+    validateContract(
+      DocumentNotFoundErrorSchema,
+      errorDocumentNotFoundFixture,
+      "error-document-not-found.json",
+    );
+    validateContract(
+      DocumentFileInvalidErrorSchema,
+      errorDocumentFileInvalidFixture,
+      "error-document-file-invalid.json",
+    );
+    validateContract(
+      DocumentTooLargeErrorSchema,
+      errorDocumentTooLargeFixture,
+      "error-document-too-large.json",
+    );
+    validateContract(
+      DocumentDuplicateErrorSchema,
+      errorDocumentDuplicateFixture,
+      "error-document-duplicate.json",
+    );
+    validateContract(
+      DocumentLimitReachedErrorSchema,
+      errorDocumentLimitReachedFixture,
+      "error-document-limit-reached.json",
+    );
+    validateContract(
+      DocumentNotReadyErrorSchema,
+      errorDocumentNotReadyFixture,
+      "error-document-not-ready.json",
+    );
+    validateContract(
+      EmbeddingsNotConfiguredErrorSchema,
+      errorEmbeddingsNotConfiguredFixture,
+      "error-embeddings-not-configured.json",
+    );
+    validateContract(
+      EmbeddingModelChangedErrorSchema,
+      errorEmbeddingModelChangedFixture,
+      "error-embedding-model-changed.json",
     );
   });
 });

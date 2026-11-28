@@ -178,3 +178,15 @@ FolioPilot requires no proprietary third-party API accounts for local developmen
      LLM_MODEL=llama3.1
      ```
    - Docker Compose includes `host.docker.internal:host-gateway` to allow seamless container-to-host networking.
+
+
+---
+
+## 9. Phase 8 Document RAG Integration & Citations
+
+See [docs/rag.md](docs/rag.md) for the complete RAG architecture. Within the Assistant loop:
+- `PROMPT_VERSION = 2` adds untrusted-data boundaries and mandatory `[n]` citation and refusal instructions.
+- `search_documents` and `list_documents` tools are registered alongside the 14 Phase 7 tools (16 read-only tools total).
+- Numeric grounding (`find_ungrounded_numbers`) includes retrieved `search_documents` passage texts so numbers cited accurately from uploaded factsheets do not trigger false warnings.
+- Post-loop `parse_citations` extracts `[n]` markers, stores immutable snippets in `assistant_messages.citations`, flags `INVALID_MARKER` / `NO_CITATIONS` in `citation_issues`, and emits both in `message_complete`.
+- `tool_trace` and SSE `tool_result` strip raw passage `"text"` before persistence or transmission.

@@ -117,7 +117,7 @@ GOAL_PARSE_PER_MIN: int = 5
 ASSISTANT_DAILY_TOKEN_BUDGET: int = 200000
 TOOL_RESULT_MAX_CHARS: int = 12000
 ASSISTANT_REQUEST_TIMEOUT_S: float = 60.0
-PROMPT_VERSION: int = 1
+PROMPT_VERSION: int = 2
 ASSISTANT_DISCLAIMER: str = (
     "Informational purposes only. Not financial or investment advice. "
     "Figures derived from your recorded transactions and public NAV data."
@@ -128,3 +128,33 @@ ASSISTANT_STATUS_EXAMPLES: tuple[str, ...] = (
     "What should I rebalance?",
     "Project my retirement goal",
 )
+
+# Document RAG & Retrieval (Phase 8)
+DOCUMENT_MAX_BYTES: int = 10485760
+DOCUMENT_MAX_PAGES: int = 60
+DOCUMENT_MAX_CHUNKS: int = 1500
+DOCUMENT_MIN_CHARS_PER_PAGE: int = 40
+MAX_DOCUMENTS_PER_USER: int = 50
+MAX_CHUNKS_PER_USER: int = 20000
+DOCUMENT_UPLOADS_PER_HOUR: int = 20
+DOCUMENT_SEARCH_PER_MIN: int = 30
+DOCUMENT_TITLE_MAX: int = 120
+DOCUMENT_STALE_UPLOAD_HOURS: int = 24
+DOCUMENT_PROCESSING_TIMEOUT_MIN: int = 60
+CHUNK_TARGET_CHARS: int = 800
+CHUNK_MAX_CHARS: int = 1200
+CHUNK_OVERLAP_CHARS: int = 100
+TABLE_CHUNK_TARGET_CHARS: int = 1200
+RETRIEVAL_CANDIDATES: int = 30
+RETRIEVAL_RESULT_LIMIT_MAX: int = 8
+RRF_K: int = 60
+RETRIEVAL_MIN_KEYWORD_OVERLAP: float = 0.30
+RETRIEVAL_MIN_COSINE: float = 0.50
+PASSAGE_MAX_CHARS: int = 1200
+
+# Celery Beat Document Upload Purge schedule times:
+# 04:30 Asia/Kolkata (IST) -> 23:00 UTC previous day
+DOCUMENT_PURGE_BEAT_HOUR_IST: int = 4
+DOCUMENT_PURGE_BEAT_MINUTE_IST: int = 30
+DOCUMENT_PURGE_BEAT_HOUR_UTC: int = 23
+DOCUMENT_PURGE_BEAT_MINUTE_UTC: int = 0

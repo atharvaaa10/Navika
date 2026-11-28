@@ -12,6 +12,7 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.ai.citations import parse_citations
 from app.ai.grounding import find_ungrounded_numbers
 from app.ai.llm import LLMClient, StopReasonEvent, TextDeltaEvent, ToolCallEvent, UsageEvent
 from app.ai.prompts import PROMPT_VERSION, build_system_prompt
@@ -27,6 +28,28 @@ from app.repositories.assistant import AssistantRepository
 logger = logging.getLogger(__name__)
 
 SENTINEL_DONE = object()
+
+
+def _sanitize_tool_trace_output(tool_name: str, output: dict[str, Any]) -> dict[str, Any]:
+    """Strip document passage text from stored tool_trace / request audit metadata."""
+    if tool_name != "search_documents":
+        return output
+    sanitized = dict(output)
+    raw_passages = sanitized.get("passages")
+    if isinstance(raw_passages, list):
+        sanitized["passages"] = [
+            {
+                "n": p.get("n"),
+                "document_id": p.get("document_id"),
+                "title": p.get("title"),
+                "page": p.get("page"),
+                "section": p.get("section"),
+                "chunk_type": p.get("chunk_type"),
+            }
+            for p in raw_passages
+            if isinstance(p, dict)
+        ]
+    return sanitized
 
 
 async def run_assistant_turn(
@@ -199,7 +222,7 @@ async def run_assistant_turn(
                             {
                                 "tool_call_id": tc.id,
                                 "tool_name": tc.name,
-                                "output": output,
+                                "output": (_sanitize_tool_trace_output(tc.name, output)),
                                 "duration_ms": dur_ms,
                                 "is_error": is_err,
                             },
@@ -211,7 +234,7 @@ async def run_assistant_turn(
                             "id": tc.id,
                             "name": tc.name,
                             "args": raw_args,
-                            "output": output,
+                            "output": _sanitize_tool_trace_output(tc.name, output),
                             "duration_ms": dur_ms,
                         }
                     )
@@ -226,9 +249,19 @@ async def run_assistant_turn(
                     )
 
             # Turn execution successfully finished
+            collected_passages = tool_ctx.collected_passages
+            grounding_inputs: list[Any] = list(all_tool_traces)
+            for p in collected_passages:
+                if p.get("text"):
+                    grounding_inputs.append(str(p["text"]))
+
             ungrounded = find_ungrounded_numbers(
                 text=accumulated_text,
-                tool_results=all_tool_traces,
+                tool_results=grounding_inputs,
+            )
+            citations, citation_issues = parse_citations(
+                accumulated_text,
+                collected_passages,
             )
 
             latency_ms = int((time.perf_counter() - start_time) * 1000)
@@ -247,6 +280,8 @@ async def run_assistant_turn(
                     status="complete",
                     tool_trace=all_tool_traces,
                     ungrounded_numbers=ungrounded,
+                    citations=citations,
+                    citation_issues=citation_issues,
                 )
                 await AssistantRepository.increment_message_count(
                     session=session,
@@ -283,6 +318,8 @@ async def run_assistant_turn(
                         "status": "complete",
                         "finish_reason": "stop",
                         "ungrounded_numbers": ungrounded,
+                        "citations": citations,
+                        "citation_issues": citation_issues,
                         "usage": {
                             "input_tokens": total_input_tokens,
                             "output_tokens": total_output_tokens,
@@ -385,6 +422,8 @@ async def run_assistant_turn(
                         "status": "error",
                         "finish_reason": "error",
                         "ungrounded_numbers": [],
+                        "citations": [],
+                        "citation_issues": [],
                         "usage": {
                             "input_tokens": total_input_tokens,
                             "output_tokens": total_output_tokens,

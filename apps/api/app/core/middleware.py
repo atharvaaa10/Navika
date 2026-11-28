@@ -7,16 +7,28 @@ import structlog
 from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from app.core.constants import IMPORT_MAX_FILE_BYTES
-from app.core.errors import ImportFileTooLargeError
+from app.core.constants import DOCUMENT_MAX_BYTES, IMPORT_MAX_FILE_BYTES
+from app.core.errors import AppError, DocumentTooLargeError, ImportFileTooLargeError
 from app.core.logging import get_logger
 
 logger = get_logger("http.request")
-IMPORT_UPLOAD_PATH_PATTERN = re.compile(r"^/api/v1/portfolios/[^/]+/imports/?$")
+
+UPLOAD_ROUTE_LIMITS: tuple[tuple[re.Pattern[str], int, str], ...] = (
+    (
+        re.compile(r"^/api/v1/portfolios/[^/]+/imports/?$"),
+        IMPORT_MAX_FILE_BYTES,
+        "IMPORT_FILE_TOO_LARGE",
+    ),
+    (
+        re.compile(r"^/api/v1/documents/?$"),
+        DOCUMENT_MAX_BYTES,
+        "DOCUMENT_TOO_LARGE",
+    ),
+)
 
 
-class ImportUploadSizeLimitMiddleware:
-    """Pure ASGI middleware enforcing IMPORT_MAX_FILE_BYTES early at the ASGI level.
+class UploadSizeLimitMiddleware:
+    """Pure ASGI middleware enforcing per-route byte upload limits early at the ASGI level.
 
     Counts incoming request bytes chunk-by-chunk to cut off oversized bodies before
     multipart buffering or spooling, supporting chunked uploads without Content-Length.
@@ -25,24 +37,32 @@ class ImportUploadSizeLimitMiddleware:
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
 
+    def _match_route(self, path: str) -> tuple[int, str] | None:
+        for pattern, limit_bytes, error_code in UPLOAD_ROUTE_LIMITS:
+            if pattern.match(path):
+                return limit_bytes, error_code
+        return None
+
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http" or scope.get("method") != "POST":
             await self.app(scope, receive, send)
             return
 
         path = scope.get("path", "")
-        if not IMPORT_UPLOAD_PATH_PATTERN.match(path):
+        matched = self._match_route(path)
+        if matched is None:
             await self.app(scope, receive, send)
             return
 
+        max_bytes, error_code = matched
         headers = MutableHeaders(scope=scope)
         content_length_str = headers.get("content-length")
 
         if content_length_str:
             try:
                 cl = int(content_length_str)
-                if cl > IMPORT_MAX_FILE_BYTES:
-                    await self._send_413_response(send, cl)
+                if cl > max_bytes:
+                    await self._send_413_response(send, cl, max_bytes, error_code)
                     return
             except ValueError:
                 pass
@@ -58,37 +78,43 @@ class ImportUploadSizeLimitMiddleware:
             if message["type"] == "http.request":
                 chunk = message.get("body", b"")
                 total_received += len(chunk)
-                if total_received > IMPORT_MAX_FILE_BYTES:
+                if total_received > max_bytes:
                     exceeded = True
-                    raise ImportFileTooLargeError(
-                        f"Upload size {total_received} exceeds limit of "
-                        f"{IMPORT_MAX_FILE_BYTES} bytes",
-                        details={"file_size": total_received, "max_bytes": IMPORT_MAX_FILE_BYTES},
+                    exc_cls = (
+                        DocumentTooLargeError
+                        if error_code == "DOCUMENT_TOO_LARGE"
+                        else ImportFileTooLargeError
+                    )
+                    raise exc_cls(
+                        f"Upload size {total_received} exceeds limit of {max_bytes} bytes",
+                        details={"file_size": total_received, "max_bytes": max_bytes},
                     )
             return message
 
         try:
             await self.app(scope, limited_receive, send)
-        except ImportFileTooLargeError as exc:
+        except (ImportFileTooLargeError, DocumentTooLargeError) as exc:
             file_size_val = (
                 exc.details.get("file_size", total_received)
                 if isinstance(exc.details, dict)
                 else total_received
             )
-            await self._send_413_response(send, file_size_val)
+            await self._send_413_response(send, file_size_val, max_bytes, error_code)
+        except AppError:
+            raise
 
-    async def _send_413_response(self, send: Send, file_size: int) -> None:
+    async def _send_413_response(
+        self, send: Send, file_size: int, max_bytes: int, error_code: str
+    ) -> None:
         content = json.dumps(
             {
                 "success": False,
                 "error": {
-                    "code": "IMPORT_FILE_TOO_LARGE",
-                    "message": (
-                        f"Upload exceeds maximum allowed size of {IMPORT_MAX_FILE_BYTES} bytes"
-                    ),
+                    "code": error_code,
+                    "message": f"Upload exceeds maximum allowed size of {max_bytes} bytes",
                     "details": {
                         "file_size": file_size,
-                        "max_bytes": IMPORT_MAX_FILE_BYTES,
+                        "max_bytes": max_bytes,
                     },
                 },
             }
@@ -110,6 +136,9 @@ class ImportUploadSizeLimitMiddleware:
                 "more_body": False,
             }
         )
+
+
+ImportUploadSizeLimitMiddleware = UploadSizeLimitMiddleware
 
 
 class RequestIDAndLoggingMiddleware:

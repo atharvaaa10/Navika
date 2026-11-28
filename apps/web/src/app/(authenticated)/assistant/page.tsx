@@ -19,6 +19,8 @@ import {
 import {
   AssistantMessage,
   AssistantStatusResponse,
+  CitationIssue,
+  CitationItem,
   ConversationSummary,
   SSEResult,
 } from "@/lib/schemas/contract";
@@ -154,6 +156,8 @@ export default function AssistantPage() {
       status: "complete",
       tool_trace: [],
       ungrounded_numbers: [],
+      citations: [],
+      citation_issues: [],
       created_at: getNowIso(),
     };
     setMessages((prev) => [...prev, tempUserMsg]);
@@ -168,6 +172,8 @@ export default function AssistantPage() {
     let capturedToolTraces: Record<string, unknown>[] = [];
     let assistantMsgId: string | null = null;
     let ungroundedNums: Record<string, unknown>[] = [];
+    let capturedCitations: CitationItem[] = [];
+    let capturedCitationIssues: CitationIssue[] = [];
 
     try {
       await streamMessage(
@@ -194,6 +200,8 @@ export default function AssistantPage() {
             });
           } else if (event.event === "message_complete") {
             ungroundedNums = event.data.ungrounded_numbers;
+            capturedCitations = event.data.citations ?? [];
+            capturedCitationIssues = event.data.citation_issues ?? [];
             if (event.data.usage) {
               setStatus((prev) =>
                 prev
@@ -228,6 +236,8 @@ export default function AssistantPage() {
           status: "complete",
           tool_trace: capturedToolTraces,
           ungrounded_numbers: ungroundedNums,
+          citations: capturedCitations,
+          citation_issues: capturedCitationIssues,
           created_at: getNowIso(),
         };
         setMessages((prev) => [...prev, finalAsstMsg]);
@@ -243,6 +253,8 @@ export default function AssistantPage() {
           status: "error",
           tool_trace: [],
           ungrounded_numbers: [],
+          citations: [],
+          citation_issues: [],
           created_at: getNowIso(),
         };
         setMessages((prev) => [...prev, errorMsg]);

@@ -2,6 +2,13 @@
 
 from celery.schedules import crontab
 
+from app.core.constants import (
+    DOCUMENT_PURGE_BEAT_HOUR_IST,
+    DOCUMENT_PURGE_BEAT_HOUR_UTC,
+    DOCUMENT_PURGE_BEAT_MINUTE_IST,
+    DOCUMENT_PURGE_BEAT_MINUTE_UTC,
+)
+
 # AMFI NAV Sync periodic schedule times (converted from IST to UTC):
 # Primary evening run: 21:30 Asia/Kolkata (IST) -> 16:00 UTC
 SYNC_EVENING_HOUR_UTC = 16
@@ -35,7 +42,21 @@ IMPORT_PURGE_MINUTE_IST = 0
 IMPORT_PURGE_HOUR_UTC = 22
 IMPORT_PURGE_MINUTE_UTC = 30
 
+# Document upload staging purge & processing timeout schedule times:
+# 04:30 Asia/Kolkata (IST) -> 23:00 UTC previous day
+DOCUMENT_PURGE_HOUR_IST = DOCUMENT_PURGE_BEAT_HOUR_IST
+DOCUMENT_PURGE_MINUTE_IST = DOCUMENT_PURGE_BEAT_MINUTE_IST
+DOCUMENT_PURGE_HOUR_UTC = DOCUMENT_PURGE_BEAT_HOUR_UTC
+DOCUMENT_PURGE_MINUTE_UTC = DOCUMENT_PURGE_BEAT_MINUTE_UTC
+
 CELERY_BEAT_SCHEDULE: dict[str, dict[str, object]] = {
+    "purge-stale-document-uploads-daily": {
+        "task": "purge_stale_document_uploads",
+        "schedule": crontab(
+            hour=DOCUMENT_PURGE_HOUR_UTC,
+            minute=DOCUMENT_PURGE_MINUTE_UTC,
+        ),
+    },
     "purge-expired-import-previews-daily": {
         "task": "purge_expired_import_previews",
         "schedule": crontab(

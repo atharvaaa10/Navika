@@ -3,10 +3,33 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { AssistantMessage } from "@/lib/schemas/contract";
+import { CitationsList } from "@/components/assistant/citations-list";
 
 const ASSISTANT_MAX_CHARS = 2000;
 const ASSISTANT_DISCLAIMER =
   "FolioPilot Assistant provides educational and analytical information only, not financial advice. Verify all calculations before investing.";
+
+function formatToolLabel(name: string): string {
+  switch (name) {
+    case "search_documents":
+      return "Searched uploaded documents";
+    case "list_documents":
+      return "Listed uploaded documents";
+    default:
+      return name;
+  }
+}
+
+function formatStreamingToolLabel(name: string): string {
+  switch (name) {
+    case "search_documents":
+      return "Searching uploaded documents";
+    case "list_documents":
+      return "Listing uploaded documents";
+    default:
+      return `Running tool ${name}`;
+  }
+}
 
 interface ChatPaneProps {
   conversationId: string | null;
@@ -117,7 +140,7 @@ export function ChatPane({
                             className="flex w-full items-center justify-between px-2 py-1 text-left hover:bg-accent/50"
                           >
                             <span className="font-mono font-medium text-primary">
-                              🛠️ {String(t.name || "tool")}
+                              🛠️ {formatToolLabel(String(t.name || "tool"))}
                             </span>
                             <span className="text-[10px] text-muted-foreground">
                               {Number(t.duration_ms || 0)}ms {isExpanded ? "▲" : "▼"}
@@ -139,6 +162,14 @@ export function ChatPane({
                       );
                     })}
                   </div>
+                )}
+
+                {/* Citations & citation issues */}
+                {!isUser && (
+                  <CitationsList
+                    citations={msg.citations}
+                    citationIssues={msg.citation_issues}
+                  />
                 )}
 
                 {/* Advisory grounding check warning banner */}
@@ -164,7 +195,7 @@ export function ChatPane({
             <div className="max-w-[85%] rounded-lg bg-muted border border-border px-4 py-2.5 shadow-sm text-sm text-foreground">
               {streamingTool && (
                 <div className="mb-2 flex items-center space-x-2 rounded bg-accent/60 px-2 py-1 text-xs font-mono text-primary animate-pulse">
-                  <span>⚙️ Running tool {streamingTool.name}...</span>
+                  <span>⚙️ {formatStreamingToolLabel(streamingTool.name)}...</span>
                 </div>
               )}
               {streamingText ? (

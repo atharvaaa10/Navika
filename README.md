@@ -105,6 +105,13 @@ make migrate
   - `GET /api/v1/goals/{goal_id}`: Get financial goal detail and projection (200)
   - `PATCH /api/v1/goals/{goal_id}` / `PUT /api/v1/goals/{goal_id}`: Update financial goal targets or linked items (200)
   - `DELETE /api/v1/goals/{goal_id}`: Delete financial goal (200)
+  - `GET /api/v1/documents/status`: Embedding provider status, retrieval mode, and user library limits (200)
+  - `POST /api/v1/documents`: Upload a mutual fund PDF (`<= 10 MB`) for background extraction & embedding (202)
+  - `GET /api/v1/documents`: List uploaded documents for the authenticated user (200)
+  - `GET /api/v1/documents/{id}` / `DELETE /api/v1/documents/{id}`: Fetch metadata or delete document & cascaded chunks (200)
+  - `GET /api/v1/documents/{id}/chunks`: Paginated chunk inspector with optional page filter (200)
+  - `POST /api/v1/documents/{id}/embed`: Trigger or retry vector embeddings for a ready document (202)
+  - `POST /api/v1/documents/search`: Hybrid (FTS + pgvector) / keyword search returning ranked passages and refusal reasons (200)
   - `GET /api/v1/health`: Lightweight liveness probe (200)
   - `GET /api/v1/health/ready`: PostgreSQL & Redis readiness probe (200/503)
   - `GET /docs`: Swagger OpenAPI documentation (development mode)
@@ -190,6 +197,8 @@ npm --prefix apps/web run build
 | `make backfill-nav CODE=<scheme_code>` | Trigger historical NAV backfill for a scheme from mfapi.in |
 | `make rebuild-web` | Rebuild web container and renew anonymous node_modules volume |
 | `make rebuild-python` | Rebuild api, worker & beat containers and renew .venv volume |
+| `make embed-pending` | Compute vector embeddings for all ready chunks missing vectors |
+| `make reembed` | Clear all vector embeddings and re-embed every ready document with the active model |
 | `make smoke` | Run health and route smoke checks across web and api services (PowerShell-only script `scripts/smoke.ps1` for local dev; not run in Linux CI) |
 | `make contract` | Generate backend contract JSON fixtures for frontend tests |
 | `make e2e` | Run Playwright end-to-end tests against running stack (PowerShell/Windows) |

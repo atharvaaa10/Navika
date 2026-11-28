@@ -6,7 +6,7 @@ from app.ai.tools import default_tool_registry
 def test_all_tools_are_strictly_read_only() -> None:
     """Verify that every registered tool enforces read_only=True."""
     tools = default_tool_registry.all_tools()
-    assert len(tools) == 14
+    assert len(tools) == 16
     for t in tools:
         assert t.read_only is True, f"Tool {t.name} must have read_only=True"
 

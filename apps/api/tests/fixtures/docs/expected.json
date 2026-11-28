@@ -1,0 +1,78 @@
+{
+  "questions": [
+    {
+      "id": "q1_growth_exit_load",
+      "query": "What is the exit load of Synthetic Growth Fund?",
+      "scheme_code": null,
+      "expected_reason": null,
+      "expected_fixture": "synthetic-growth-factsheet.pdf",
+      "expected_page": 1,
+      "expected_substring": "365 days"
+    },
+    {
+      "id": "q2_debt_expense_ratio",
+      "query": "expense ratio of Synthetic Debt Fund",
+      "scheme_code": null,
+      "expected_reason": null,
+      "expected_fixture": "synthetic-debt-factsheet.pdf",
+      "expected_page": 1,
+      "expected_substring": "0.35%"
+    },
+    {
+      "id": "q3_debt_exit_load_filtered",
+      "query": "exit load",
+      "scheme_code": 999102,
+      "expected_reason": null,
+      "expected_fixture": "synthetic-debt-factsheet.pdf",
+      "expected_page": 1,
+      "expected_substring": "Nil",
+      "excluded_fixture": "synthetic-growth-factsheet.pdf"
+    },
+    {
+      "id": "q4_growth_top_holdings",
+      "query": "top holdings of Synthetic Growth Fund",
+      "scheme_code": null,
+      "expected_reason": null,
+      "expected_fixture": "synthetic-growth-factsheet.pdf",
+      "expected_page": 2,
+      "expected_chunk_type": "table",
+      "expected_all_substrings": [
+        "Alpha Ltd",
+        "Beta Ltd",
+        "Gamma Ltd",
+        "Delta Ltd",
+        "Epsilon Ltd"
+      ]
+    },
+    {
+      "id": "q5_growth_aum",
+      "query": "AUM of Synthetic Growth Fund",
+      "scheme_code": null,
+      "expected_reason": null,
+      "expected_fixture": "synthetic-growth-factsheet.pdf",
+      "expected_page": 1,
+      "expected_substring": "1,234.56"
+    },
+    {
+      "id": "q6_unrelated_tesla",
+      "query": "Who is the CEO of Tesla?",
+      "scheme_code": null,
+      "expected_reason": "NO_RELEVANT_DOCUMENTS",
+      "expected_passages_count": 0
+    },
+    {
+      "id": "q6b_unrelated_weather",
+      "query": "weather in Paris",
+      "scheme_code": null,
+      "expected_reason": "NO_RELEVANT_DOCUMENTS",
+      "expected_passages_count": 0
+    },
+    {
+      "id": "q7_no_documents",
+      "query": "exit load of Synthetic Growth Fund",
+      "no_documents": true,
+      "expected_reason": "NO_DOCUMENTS",
+      "expected_passages_count": 0
+    }
+  ]
+}

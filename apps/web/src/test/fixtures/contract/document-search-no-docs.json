@@ -1,0 +1,8 @@
+{
+  "retrieval_mode": "keyword_only",
+  "reason": "NO_DOCUMENTS",
+  "flags": {
+    "embedding_unavailable": false
+  },
+  "passages": []
+}

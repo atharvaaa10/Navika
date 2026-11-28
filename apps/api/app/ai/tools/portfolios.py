@@ -40,12 +40,22 @@ async def handle_get_holdings(args: GetHoldingsArgs, ctx: ToolContext) -> dict[s
     try:
         pid = uuid.UUID(args.portfolio_id)
     except ValueError:
-        return {"error": {"code": "PORTFOLIO_NOT_FOUND", "message": f"Invalid portfolio ID: {args.portfolio_id}"}}
+        return {
+            "error": {
+                "code": "PORTFOLIO_NOT_FOUND",
+                "message": f"Invalid portfolio ID: {args.portfolio_id}",
+            }
+        }
 
     async with ctx.session_factory() as session:
         portfolio = await PortfolioRepository.get_by_id(session, pid, ctx.user_id)
         if not portfolio:
-            return {"error": {"code": "PORTFOLIO_NOT_FOUND", "message": f"Portfolio {args.portfolio_id} not found"}}
+            return {
+                "error": {
+                    "code": "PORTFOLIO_NOT_FOUND",
+                    "message": f"Portfolio {args.portfolio_id} not found",
+                }
+            }
 
         holdings_res = await TransactionService.get_holdings(session, pid, ctx.user_id)
         return {
@@ -81,4 +91,3 @@ get_holdings_tool = Tool(
     args_model=GetHoldingsArgs,
     handler=handle_get_holdings,
 )
-

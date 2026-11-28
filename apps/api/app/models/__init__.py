@@ -6,6 +6,7 @@ from app.models.assistant import (
     AssistantRequest,
 )
 from app.models.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
+from app.models.document import Document, DocumentChunk, DocumentUpload
 from app.models.fund import Fund
 from app.models.goal import Goal, GoalPortfolio, GoalSip
 from app.models.import_batch import TransactionImport, TransactionImportRow
@@ -23,6 +24,9 @@ __all__ = [
     "AssistantMessage",
     "AssistantRequest",
     "Base",
+    "Document",
+    "DocumentChunk",
+    "DocumentUpload",
     "Fund",
     "Goal",
     "GoalPortfolio",

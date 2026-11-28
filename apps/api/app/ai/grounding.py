@@ -5,23 +5,33 @@ import re
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-
 CRORE_MULTIPLIER: Decimal = Decimal("10000000")
 LAKH_MULTIPLIER: Decimal = Decimal("100000")
 
 
 def _extract_tool_numbers(tool_results: list[Any]) -> set[Decimal]:
-    """Parse all numeric values from tool result JSON/text payloads."""
+    """Parse all numeric values (including comma-formatted and lakh/crore) from tool payloads."""
     tool_numbers: set[Decimal] = set()
-    num_pattern = re.compile(r"(?<![A-Za-z0-9_])-?\b\d+(?:\.\d+)?\b")
+    num_pattern = re.compile(r"(?<![A-Za-z0-9_])-?\b\d+(?:,\d+)*(?:\.\d+)?\b")
+    lakh_crore_pattern = re.compile(
+        r"(?:₹|Rs\.?|INR)?\s*(\d+(?:,\d+)*(?:\.\d+)?)\s*(lakh|crore)s?\b",
+        re.IGNORECASE,
+    )
 
     for item in tool_results:
         text = json.dumps(item) if isinstance(item, (dict, list)) else str(item)
         for match in num_pattern.finditer(text):
-            s = match.group(0)
+            s = match.group(0).replace(",", "")
             try:
-                d = Decimal(s)
-                tool_numbers.add(d)
+                tool_numbers.add(Decimal(s))
+            except InvalidOperation:
+                continue
+        for lc_match in lakh_crore_pattern.finditer(text):
+            s = lc_match.group(1).replace(",", "")
+            unit = lc_match.group(2).lower()
+            mult = LAKH_MULTIPLIER if unit == "lakh" else CRORE_MULTIPLIER
+            try:
+                tool_numbers.add(Decimal(s) * mult)
             except InvalidOperation:
                 continue
 

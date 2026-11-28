@@ -1,0 +1,16 @@
+{
+  "embedding_provider": "fake",
+  "embedding_model": "fake-hash-64",
+  "retrieval_mode": "hybrid",
+  "documents_ready": 1,
+  "chunks_total": 3,
+  "chunks_embedded": 3,
+  "limits": {
+    "max_bytes": 10485760,
+    "max_pages": 60,
+    "max_chunks": 1500,
+    "max_documents_per_user": 50,
+    "max_chunks_per_user": 20000,
+    "uploads_per_hour": 20
+  }
+}

@@ -161,6 +161,8 @@ class AssistantRepository:
         status: str | None = None,
         tool_trace: list[dict[str, Any]] | None = None,
         ungrounded_numbers: list[dict[str, Any]] | None = None,
+        citations: list[dict[str, Any]] | None = None,
+        citation_issues: list[dict[str, Any]] | None = None,
     ) -> AssistantMessage | None:
         values: dict[str, Any] = {}
         if content is not None:
@@ -171,6 +173,10 @@ class AssistantRepository:
             values["tool_trace"] = tool_trace
         if ungrounded_numbers is not None:
             values["ungrounded_numbers"] = ungrounded_numbers
+        if citations is not None:
+            values["citations"] = citations
+        if citation_issues is not None:
+            values["citation_issues"] = citation_issues
 
         if values:
             stmt = (

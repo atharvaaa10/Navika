@@ -197,9 +197,7 @@ async def test_parse_goal_endpoint(client: AsyncClient, test_session: AsyncSessi
 
 
 @pytest.mark.asyncio
-async def test_assistant_usage_percentiles(
-    client: AsyncClient, test_session: AsyncSession
-) -> None:
+async def test_assistant_usage_percentiles(client: AsyncClient, test_session: AsyncSession) -> None:
     """Verify GET /assistant/usage returns percentile_cont metrics."""
     headers = await _get_auth_headers(client, "usage_user@example.com")
 
