@@ -101,7 +101,7 @@ Key flows:
 | 6 | Rebalancing, risk score, goals, history | Built; owner to run verify-phase6 |
 | 7 | AI: tool-calling assistant | Built; owner to run verify-phase7 |
 | 8 | AI: RAG over factsheets with citations | Built |
-| 9 | AI: evaluation harness | Planned |
+| 9 | AI: evaluation harness | Built |
 | 10 | SIP health, benchmark comparison, overlap and cost drag, Monte Carlo goals | Planned |
 | 11 | Alerts | Planned |
 | 12 | CAS PDF import | Planned |

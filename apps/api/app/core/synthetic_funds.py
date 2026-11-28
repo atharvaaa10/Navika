@@ -119,3 +119,84 @@ ALL_SYNTHETIC_FUNDS: list[SyntheticFund] = [
     SYNTHETIC_VALUATION_FUND,
     SYNTHETIC_DEBT_FUND,
 ]
+
+# Phase 9 Evaluation Synthetic Funds (all latest_nav_date 2027-01-01, plan direct, option growth)
+SYNTHETIC_BALANCED_FUND = SyntheticFund(
+    scheme_code=999103,
+    name="FolioPilot Synthetic Balanced Fund",
+    isin_growth="INF999103014",
+    isin_reinvest="INF999103022",
+    asset_class="hybrid",
+    sub_category="balanced-advantage",
+    is_active=True,
+    nav="45.0000",
+)
+
+EVAL_LARGE_CAP_FUND = SyntheticFund(
+    scheme_code=999201,
+    name="Eval Large Cap Fund",
+    isin_growth="INF999201016",
+    isin_reinvest=None,
+    asset_class="equity",
+    sub_category="large-cap",
+    is_active=True,
+    nav="100.0000",
+)
+
+EVAL_SMALL_CAP_FUND = SyntheticFund(
+    scheme_code=999202,
+    name="Eval Small Cap Fund",
+    isin_growth="INF999202014",
+    isin_reinvest=None,
+    asset_class="equity",
+    sub_category="small-cap",
+    is_active=True,
+    nav="100.0000",
+)
+
+EVAL_LIQUID_FUND = SyntheticFund(
+    scheme_code=999203,
+    name="Eval Liquid Fund",
+    isin_growth="INF999203012",
+    isin_reinvest=None,
+    asset_class="debt",
+    sub_category="liquid",
+    is_active=True,
+    nav="100.0000",
+)
+
+EVAL_GOLD_ETF = SyntheticFund(
+    scheme_code=999204,
+    name="Eval Gold ETF",
+    isin_growth="INF999204010",
+    isin_reinvest=None,
+    asset_class="gold",
+    sub_category="gold-etf",
+    is_active=True,
+    nav="100.0000",
+)
+
+EVAL_FLEXI_FUND = SyntheticFund(
+    scheme_code=999205,
+    name="Eval Flexi Fund",
+    isin_growth="INF999205017",
+    isin_reinvest=None,
+    asset_class="equity",
+    sub_category="flexi-cap",
+    is_active=True,
+    nav="80.0000",
+)
+
+EVAL_ADDITIONAL_FUNDS: list[SyntheticFund] = [
+    SYNTHETIC_BALANCED_FUND,
+    EVAL_LARGE_CAP_FUND,
+    EVAL_SMALL_CAP_FUND,
+    EVAL_LIQUID_FUND,
+    EVAL_GOLD_ETF,
+    EVAL_FLEXI_FUND,
+]
+
+ALL_EVAL_SYNTHETIC_FUNDS: list[SyntheticFund] = [
+    *ALL_SYNTHETIC_FUNDS,
+    *EVAL_ADDITIONAL_FUNDS,
+]

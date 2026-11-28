@@ -501,7 +501,7 @@ describe("Committed Contract Fixtures Validation", () => {
       rebalanceResponseFixture,
       "rebalance-response.json",
     );
-    expect(reb.drift_score).toBe("5.0000");
+    expect(reb.drift_score).toBe("10.0000");
     expect(reb.suggestions.length).toBe(2);
 
     const noTgt = validateContract(

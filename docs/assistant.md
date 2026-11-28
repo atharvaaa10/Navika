@@ -190,3 +190,9 @@ See [docs/rag.md](docs/rag.md) for the complete RAG architecture. Within the Ass
 - Numeric grounding (`find_ungrounded_numbers`) includes retrieved `search_documents` passage texts so numbers cited accurately from uploaded factsheets do not trigger false warnings.
 - Post-loop `parse_citations` extracts `[n]` markers, stores immutable snippets in `assistant_messages.citations`, flags `INVALID_MARKER` / `NO_CITATIONS` in `citation_issues`, and emits both in `message_complete`.
 - `tool_trace` and SSE `tool_result` strip raw passage `"text"` before persistence or transmission.
+
+---
+
+## 10. Evaluation Harness & Threshold Calibration
+
+See [docs/evals.md](docs/evals.md) for the Phase 9 evaluation architecture, deterministic CI gate (`make eval-ci`), scripted failure-catching self-test (`make eval-selftest`), and live evaluation controls. Retrieval cutoff thresholds (`RETRIEVAL_MIN_KEYWORD_OVERLAP` and `RETRIEVAL_MIN_COSINE`) are calibrated offline via `make eval-calibrate`.

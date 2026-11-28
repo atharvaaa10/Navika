@@ -60,6 +60,8 @@ Every fused candidate must pass:
 - `keyword_overlap >= RETRIEVAL_MIN_KEYWORD_OVERLAP` (`0.30`), **OR**
 - `cosine_similarity >= RETRIEVAL_MIN_COSINE` (`0.50`, configurable via `RETRIEVAL_MIN_COSINE`).
 
+See [docs/evals.md](docs/evals.md) for retrieval evaluation metrics and offline threshold sweep calibration: both `RETRIEVAL_MIN_KEYWORD_OVERLAP` and `RETRIEVAL_MIN_COSINE` are calibrated with `make eval-calibrate`.
+
 At most `3` chunks per `(document_id, page_number)` and at most `limit` chunks (`<= 8` via REST, `<= 5` via assistant tool) are kept.
 - No ready documents matching filter -> `reason = "NO_DOCUMENTS"`.
 - Zero candidates pass the relevance gate -> `reason = "NO_RELEVANT_DOCUMENTS"` (Assistant refuses rather than inventing figures).

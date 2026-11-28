@@ -202,6 +202,17 @@ npm --prefix apps/web run build
 | `make smoke` | Run health and route smoke checks across web and api services (PowerShell-only script `scripts/smoke.ps1` for local dev; not run in Linux CI) |
 | `make contract` | Generate backend contract JSON fixtures for frontend tests |
 | `make e2e` | Run Playwright end-to-end tests against running stack (PowerShell/Windows) |
+| `make eval-fixtures` | Generate synthetic Phase 9 evaluation PDF fixtures (`apps/api/evals/fixtures/`) |
+| `make eval-seed` | Validate eval datasets and recreate/seed the isolated `foliopilot_eval` database |
+| `make eval-retrieval` | Run deterministic retrieval suite (`keyword_only`, `hybrid_fake`, and `hybrid_real` if configured) |
+| `make eval-tools` | Run deterministic 16-tool verification suite over `foliopilot_eval` |
+| `make eval-selftest` | Run 10 scripted agents through `run_assistant_turn` to prove harness catches failures |
+| `make eval-calibrate` | Sweep retrieval refusal thresholds and print recommended cutoffs without modifying settings |
+| `make eval-baseline` | Generate committed `apps/api/evals/baseline.json` from deterministic suites (manual reviewed step) |
+| `make eval-ci` | Run deterministic eval suites and fail if dataset hash changed or metrics regressed |
+| `make eval-agent` | Run LIVE assistant evaluation (requires `LLM_PROVIDER=openai_compat`; token-capped) |
+| `make eval-judge-calibration` | Run LIVE LLM judge agreement check against 24 labelled items |
+| `make eval-compare A=... B=...` | Compare two saved evaluation result JSON files with 95% Wilson intervals |
 
 ### Contract Testing & Real-Browser E2E Testing
 

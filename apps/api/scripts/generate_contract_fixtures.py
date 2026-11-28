@@ -850,7 +850,7 @@ def generate_fixtures() -> dict[str, Any]:
         "portfolio_id": portfolio_id,
         "as_of": "2026-11-24",
         "total_value": "100000.00",
-        "drift_score": "5.0000",
+        "drift_score": "10.0000",
         "reason": None,
         "thresholds": {
             "min_amount": "500.00",
@@ -962,7 +962,7 @@ def generate_fixtures() -> dict[str, Any]:
         "created_at": "2026-11-24T10:00:00Z",
         "as_of": "2026-11-24",
         "total_value": "100000.00",
-        "drift_score": "5.0000",
+        "drift_score": "10.0000",
         "suggestions_count": 2,
         "methodology_version": 1,
     }

@@ -68,6 +68,14 @@ class Settings(BaseSettings):
     EMBEDDING_REQUEST_TIMEOUT_S: float = 30.0
     RETRIEVAL_MIN_COSINE: float = 0.50
 
+    # Evaluation Harness (Phase 9)
+    EVAL_DATABASE_URL: str | None = None
+    EVAL_REDIS_URL: str | None = None
+    EVAL_MAX_TOTAL_TOKENS: int = 300000
+    EVAL_REQUEST_DELAY_MS: int = 0
+    EVAL_JUDGE_ENABLED: bool = False
+    EVAL_JUDGE_MODEL: str | None = None
+
     @field_validator(
         "LLM_BASE_URL",
         "LLM_API_KEY",
@@ -79,6 +87,9 @@ class Settings(BaseSettings):
         "EMBEDDING_MODEL",
         "EMBEDDING_DOC_PREFIX",
         "EMBEDDING_QUERY_PREFIX",
+        "EVAL_DATABASE_URL",
+        "EVAL_REDIS_URL",
+        "EVAL_JUDGE_MODEL",
         mode="before",
     )
     @classmethod
@@ -170,6 +181,10 @@ class Settings(BaseSettings):
             raise ValueError("EMBEDDING_INPUT_MAX_CHARS must be >= 100")
         if not (0.0 <= self.RETRIEVAL_MIN_COSINE <= 1.0):
             raise ValueError("RETRIEVAL_MIN_COSINE must be between 0.0 and 1.0")
+        if self.EVAL_MAX_TOTAL_TOKENS < 1:
+            raise ValueError("EVAL_MAX_TOTAL_TOKENS must be >= 1")
+        if self.EVAL_REQUEST_DELAY_MS < 0:
+            raise ValueError("EVAL_REQUEST_DELAY_MS must be >= 0")
         return self
 
     @property

@@ -75,7 +75,13 @@ class Tool:
             "parameters": schema,
         }
 
-    async def execute(self, raw_args: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
+    async def execute(
+        self,
+        raw_args: dict[str, Any],
+        ctx: ToolContext,
+        *,
+        max_result_chars: int = TOOL_RESULT_MAX_CHARS,
+    ) -> dict[str, Any]:
         """Validate input arguments and execute handler under safe error handling."""
         try:
             parsed_args = self.args_model.model_validate(raw_args)
@@ -89,7 +95,7 @@ class Tool:
 
         try:
             res = await self.handler(parsed_args, ctx)
-            return self._truncate_result(res)
+            return self._truncate_result(res, max_chars=max_result_chars)
         except Exception as e:
             return {
                 "error": {
@@ -99,10 +105,14 @@ class Tool:
             }
 
     @staticmethod
-    def _truncate_result(result: dict[str, Any]) -> dict[str, Any]:
-        """Ensure tool result stringification does not exceed TOOL_RESULT_MAX_CHARS."""
+    def _truncate_result(
+        result: dict[str, Any],
+        *,
+        max_chars: int = TOOL_RESULT_MAX_CHARS,
+    ) -> dict[str, Any]:
+        """Ensure tool result stringification does not exceed max_chars."""
         serialized = json.dumps(result)
-        if len(serialized) <= TOOL_RESULT_MAX_CHARS:
+        if len(serialized) <= max_chars:
             return result
 
         # Truncate large lists if present
@@ -120,11 +130,11 @@ class Tool:
                 break
 
         res_str = json.dumps(result_copy)
-        if len(res_str) > TOOL_RESULT_MAX_CHARS:
+        if len(res_str) > max_chars:
             return {
                 "summary": "Result exceeded maximum character limit",
                 "marker": trunc_marker,
-                "data_preview": res_str[: TOOL_RESULT_MAX_CHARS - 200] + trunc_marker,
+                "data_preview": res_str[: max(0, max_chars - 200)] + trunc_marker,
             }
         return result_copy
 

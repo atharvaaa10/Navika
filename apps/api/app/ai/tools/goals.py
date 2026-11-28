@@ -26,7 +26,11 @@ async def handle_list_goals(_args: ListGoalsArgs, ctx: ToolContext) -> dict[str,
                     "id": str(g["id"]),
                     "name": g["name"],
                     "target_amount": str(g["target_amount"]),
-                    "target_date": g["target_date"].isoformat(),
+                    "target_date": (
+                        g["target_date"]
+                        if isinstance(g["target_date"], str)
+                        else g["target_date"].isoformat()
+                    ),
                     "months_remaining": g["months_remaining"],
                     "status": g["status"],
                     "current_value": str(g["inputs"]["current_value"]),
@@ -64,7 +68,11 @@ async def handle_get_goal(args: GetGoalArgs, ctx: ToolContext) -> dict[str, Any]
             "id": str(g["id"]),
             "name": g["name"],
             "target_amount": str(g["target_amount"]),
-            "target_date": g["target_date"].isoformat(),
+            "target_date": (
+                g["target_date"]
+                if isinstance(g["target_date"], str)
+                else g["target_date"].isoformat()
+            ),
             "months_remaining": g["months_remaining"],
             "status": g["status"],
             "inputs": {

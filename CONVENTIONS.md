@@ -327,6 +327,13 @@ All API responses must strictly follow the standard envelope:
     - `EMBEDDINGS_NOT_CONFIGURED` (HTTP 503)
     - `EMBEDDING_MODEL_CHANGED` (HTTP 409)
 
+## 19. Evaluation Harness Conventions (Phase 9)
+- **Full Spec**: [docs/evals.md](docs/evals.md).
+- **Isolated Infrastructure**: Evaluation runs target a separate database ending in `_eval` (`foliopilot_eval`) and Redis database index `2`, never dev (`foliopilot`) or test (`foliopilot_test`).
+- **Fixed Clock & Offline Tests**: Evaluation seeding and deterministic suites run with fixed clock `2027-01-01` (`Asia/Kolkata`) and zero network or real LLM calls.
+- **Auditability**: Quantitative evaluation reports live under gitignored `apps/api/evals/results/`; reviewed regression snapshots are committed in `apps/api/evals/baseline.json` (`make eval-baseline`) and gated in CI via `make eval-ci`.
+
+
 
 
 

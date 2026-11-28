@@ -1,7 +1,8 @@
-.PHONY: up down logs migrate makemigration test test-api test-web lint format typecheck shell-api psql rebuild-web rebuild-python smoke sync-nav backfill-nav reclassify contract e2e run-sips import-fixtures embed-pending reembed seed-demo-docs doc-fixtures
+.PHONY: up down logs migrate makemigration test test-api test-web lint format typecheck shell-api psql rebuild-web rebuild-python smoke sync-nav backfill-nav reclassify contract e2e run-sips import-fixtures embed-pending reembed seed-demo-docs doc-fixtures eval-fixtures eval-seed eval-retrieval eval-tools eval-selftest eval-agent eval-judge-calibration eval-calibrate eval-ci eval-baseline eval-compare
 
 # Default docker compose command
 DC = docker compose
+EVAL_GIT_SHA := $(shell git rev-parse HEAD 2>nul || git rev-parse HEAD 2>/dev/null || echo unknown)
 
 up:
 	$(DC) up -d
@@ -85,5 +86,39 @@ reembed:
 
 seed-demo-docs:
 	$(DC) exec api python -m app.cli seed-demo-docs "$(EMAIL)"
+
+# Phase 9 Evaluation Harness Targets
+eval-fixtures:
+	$(DC) exec api python scripts/generate_eval_fixtures.py
+
+eval-seed:
+	$(DC) exec -e EVAL_GIT_SHA=$(EVAL_GIT_SHA) api python -m app.evals seed
+
+eval-retrieval:
+	$(DC) exec -e EVAL_GIT_SHA=$(EVAL_GIT_SHA) api python -m app.evals retrieval
+
+eval-tools:
+	$(DC) exec -e EVAL_GIT_SHA=$(EVAL_GIT_SHA) api python -m app.evals tools
+
+eval-selftest:
+	$(DC) exec -e EVAL_GIT_SHA=$(EVAL_GIT_SHA) api python -m app.evals selftest
+
+eval-calibrate:
+	$(DC) exec -e EVAL_GIT_SHA=$(EVAL_GIT_SHA) api python -m app.evals calibrate
+
+eval-baseline:
+	$(DC) exec -e EVAL_GIT_SHA=$(EVAL_GIT_SHA) api python -m app.evals baseline
+
+eval-ci:
+	$(DC) exec -e EVAL_GIT_SHA=$(EVAL_GIT_SHA) api python -m app.evals ci
+
+eval-agent:
+	$(DC) exec -e EVAL_GIT_SHA=$(EVAL_GIT_SHA) api python -m app.evals agent
+
+eval-judge-calibration:
+	$(DC) exec -e EVAL_GIT_SHA=$(EVAL_GIT_SHA) api python -m app.evals judge-calibration
+
+eval-compare:
+	$(DC) exec api python -m app.evals compare --a "$(A)" --b "$(B)"
 
 
