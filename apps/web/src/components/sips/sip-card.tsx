@@ -307,15 +307,13 @@ export function SipCard({
               <AlertCircle className="h-5 w-5" />
               Delete SIP
             </DialogTitle>
-            <DialogDescription className="space-y-2 pt-2">
-              <p>
-                Are you sure you want to delete this SIP? This removes the schedule, pending installments, and pauses.
-              </p>
-              <p className="font-medium text-foreground text-xs bg-muted/60 p-2.5 rounded">
-                Note: Historical buy transactions already executed by this SIP will be kept in your portfolio ledger and converted to standard manual transactions.
-              </p>
+            <DialogDescription className="pt-2">
+              Are you sure you want to delete this SIP? This removes the schedule, pending installments, and pauses.
             </DialogDescription>
           </DialogHeader>
+          <div className="font-medium text-foreground text-xs bg-muted/60 p-2.5 rounded">
+            Note: Historical buy transactions already executed by this SIP will be kept in your portfolio ledger and converted to standard manual transactions.
+          </div>
           <DialogFooter className="pt-2">
             <Button variant="outline" size="sm" onClick={() => setIsDeleteOpen(false)}>
               Cancel

@@ -267,19 +267,18 @@ export function InstallmentsDialog({
                 <AlertCircle className="h-5 w-5" />
                 Skip Installment
               </DialogTitle>
-              <DialogDescription className="space-y-2 pt-2">
-                <p>
-                  Are you sure you want to skip the installment for{" "}
-                  <strong>{formatDate(skipTarget.due_date)}</strong> (
-                  {formatInr(skipTarget.planned_amount)})?
-                </p>
-                {skipTarget.status === "executed" && (
-                  <p className="text-destructive font-medium text-xs bg-destructive/10 p-2 rounded">
-                    Warning: Skipping an executed installment permanently deletes its buy transaction from the portfolio ledger.
-                  </p>
-                )}
+              <DialogDescription className="pt-2">
+                Are you sure you want to skip the installment for{" "}
+                <strong>{formatDate(skipTarget.due_date)}</strong> (
+                {formatInr(skipTarget.planned_amount)})?
               </DialogDescription>
             </DialogHeader>
+
+            {skipTarget.status === "executed" && (
+              <div className="text-destructive font-medium text-xs bg-destructive/10 p-2 rounded">
+                Warning: Skipping an executed installment permanently deletes its buy transaction from the portfolio ledger.
+              </div>
+            )}
 
             <DialogFooter className="pt-3">
               <Button
