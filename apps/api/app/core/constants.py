@@ -183,3 +183,41 @@ MC_ASSET_CLASS_ASSUMPTIONS: dict[str, tuple[Decimal, Decimal]] = {
     "other": (Decimal("8.00"), Decimal("10.00")),
 }
 MC_ILLUSTRATIVE_NOTE: str = "Illustrative assumptions, not a forecast."
+
+# Phase 11 Alerts, Notifications, Webhooks & Email
+ALERT_RULE_TYPES: tuple[str, ...] = ("DRIFT_ABOVE", "SIP_DELAYED", "GOAL_OFF_TRACK")
+ALERT_SEVERITIES: tuple[str, ...] = ("info", "warning")
+ALERT_CHANNEL_KINDS: tuple[str, ...] = ("webhook", "email")
+ALERT_DELIVERY_STATUSES: tuple[str, ...] = ("pending", "sent", "failed", "suppressed")
+
+ALERT_DRIFT_THRESHOLD_MIN: Decimal = Decimal("1.00")
+ALERT_DRIFT_THRESHOLD_MAX: Decimal = Decimal("50.00")
+ALERT_DRIFT_HYSTERESIS: Decimal = Decimal("0.50")
+ALERT_RENOTIFY_DAYS: int = 7
+
+MAX_ALERT_RULES_PER_USER: int = 30
+MAX_NOTIFICATIONS_PER_USER: int = 500
+MAX_WEBHOOKS_PER_USER: int = 3
+ALERT_EMAILS_PER_USER_PER_DAY: int = 5
+ALERT_NOTIFICATION_TITLE_MAX: int = 120
+ALERT_NOTIFICATION_BODY_MAX: int = 500
+
+ALERT_EVALUATE_MANUAL_PER_HOUR: int = 3
+ALERT_CHANNEL_TEST_PER_HOUR: int = 5
+ALERT_API_REQUESTS_PER_MIN: int = 120
+
+ALERT_DELIVERY_MAX_ATTEMPTS: int = 3
+ALERT_RETRY_DELAYS_SECONDS: tuple[int, ...] = (60, 300, 1800)  # 1m, 5m, 30m
+WEBHOOK_TIMEOUT_SECONDS: float = 5.0
+
+# Alert Evaluation Beat Schedule:
+# Morning (after AMFI morning sync & SIP execution): 07:15 IST -> 01:45 UTC
+ALERT_EVAL_MORNING_HOUR_IST: int = 7
+ALERT_EVAL_MORNING_MINUTE_IST: int = 15
+ALERT_EVAL_MORNING_HOUR_UTC: int = 1
+ALERT_EVAL_MORNING_MINUTE_UTC: int = 45
+# Evening (after AMFI evening sync & SIP execution): 23:15 IST -> 17:45 UTC
+ALERT_EVAL_EVENING_HOUR_IST: int = 23
+ALERT_EVAL_EVENING_MINUTE_IST: int = 15
+ALERT_EVAL_EVENING_HOUR_UTC: int = 17
+ALERT_EVAL_EVENING_MINUTE_UTC: int = 45

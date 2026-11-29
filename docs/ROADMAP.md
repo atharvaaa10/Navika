@@ -130,7 +130,7 @@ Update this table at the end of every phase.
 
 **Phase 10: Analytics.** SIP health (missed or paused detection, step-up, "what if I stopped for 6 months"), benchmark comparison on the same cash flows, fund overlap and expense-ratio cost drag, Monte Carlo goal probability.
 
-**Phase 11: Alerts.** Drift above a threshold, missed SIP, goal off track, delivered by email or webhook through Celery with de-duplication.
+**Phase 11: Alerts.** *(Built)* Drift above a threshold, missed SIP, goal off track, delivered by email or webhook through Celery with de-duplication. See [docs/alerts.md](alerts.md).
 
 **Phase 12: CAS import.** CAMS/KFintech consolidated statement PDFs into transactions, with a preview step. Synthetic test files only.
 

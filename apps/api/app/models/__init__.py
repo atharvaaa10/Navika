@@ -1,5 +1,12 @@
 """SQLAlchemy models package."""
 
+from app.models.alert import (
+    AlertChannel,
+    AlertEvent,
+    AlertRule,
+    Notification,
+    NotificationDelivery,
+)
 from app.models.assistant import (
     AssistantConversation,
     AssistantMessage,
@@ -21,6 +28,9 @@ from app.models.transaction import Transaction
 from app.models.user import User
 
 __all__ = [
+    "AlertChannel",
+    "AlertEvent",
+    "AlertRule",
     "AssistantConversation",
     "AssistantMessage",
     "AssistantRequest",
@@ -35,6 +45,8 @@ __all__ = [
     "GoalSip",
     "NavHistory",
     "NavSyncRun",
+    "Notification",
+    "NotificationDelivery",
     "Portfolio",
     "PortfolioTarget",
     "RebalanceRun",

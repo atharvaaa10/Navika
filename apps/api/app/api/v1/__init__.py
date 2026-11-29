@@ -2,6 +2,7 @@
 
 from fastapi import APIRouter
 
+from app.api.v1.alerts import router as alerts_router
 from app.api.v1.assistant import router as assistant_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.documents import router as documents_router
@@ -34,6 +35,7 @@ v1_router.include_router(goals_router)
 v1_router.include_router(assistant_router)
 v1_router.include_router(documents_router)
 v1_router.include_router(insights_router)
+v1_router.include_router(alerts_router)
 
 
 __all__ = ["v1_router"]

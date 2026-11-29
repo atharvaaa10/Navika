@@ -1,7 +1,9 @@
 "use client";
 
+import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { NotificationBell } from "@/components/alerts/notification-bell";
 import { useAuth } from "@/components/providers/auth-provider";
 import { Button } from "@/components/ui/button";
 import { APP_NAME } from "@/lib/constants";
@@ -74,6 +76,13 @@ export function NavHeader() {
               >
                 Assistant
               </Link>
+              <Link
+                href="/alerts"
+                className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+              >
+                Alerts
+              </Link>
+              <NotificationBell />
               <span className="hidden text-xs text-muted-foreground sm:inline-block">
                 {user.email}
               </span>

@@ -1,0 +1,7 @@
+{
+  "code": "WEBHOOK_URL_INVALID",
+  "message": "Webhook URL must use https:// outside development mode.",
+  "details": {
+    "reason": "https_required"
+  }
+}

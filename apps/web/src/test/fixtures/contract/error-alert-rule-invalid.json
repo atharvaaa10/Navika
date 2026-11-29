@@ -1,0 +1,4 @@
+{
+  "code": "ALERT_RULE_INVALID",
+  "message": "threshold_pct must be between 1.00 and 50.00."
+}

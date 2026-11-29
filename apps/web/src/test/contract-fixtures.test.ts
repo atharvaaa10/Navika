@@ -83,6 +83,24 @@ import {
   BenchmarkNoHistoryErrorSchema,
   CostInputInvalidErrorSchema,
   ProbabilityInputInvalidErrorSchema,
+  AlertRulesListResponseSchema,
+  NotificationsListResponseSchema,
+  UnreadCountResponseSchema,
+  AlertChannelsListResponseSchema,
+  CreateAlertChannelResponseSchema,
+  RotateSecretResponseSchema,
+  TestChannelResponseSchema,
+  AlertsStatusResponseSchema,
+  EvaluateAlertsResponseSchema,
+  AlertRuleNotFoundErrorSchema,
+  AlertRuleLimitReachedErrorSchema,
+  AlertRuleDuplicateErrorSchema,
+  AlertRuleInvalidErrorSchema,
+  ChannelNotFoundErrorSchema,
+  ChannelLimitReachedErrorSchema,
+  WebhookUrlInvalidErrorSchema,
+  EmailNotConfiguredErrorSchema,
+  NotificationNotFoundErrorSchema,
   validateContract,
 } from "@/lib/schemas/contract";
 
@@ -178,6 +196,24 @@ import errorBenchmarkNotTrackedFixture from "./fixtures/contract/error-benchmark
 import errorBenchmarkNoHistoryFixture from "./fixtures/contract/error-benchmark-no-history.json";
 import errorCostInputInvalidFixture from "./fixtures/contract/error-cost-input-invalid.json";
 import errorProbabilityInputInvalidFixture from "./fixtures/contract/error-probability-input-invalid.json";
+import alertRulesListFixture from "./fixtures/contract/alert-rules-list.json";
+import alertNotificationsListFixture from "./fixtures/contract/alert-notifications-list.json";
+import alertUnreadCountFixture from "./fixtures/contract/alert-unread-count.json";
+import alertChannelsListFixture from "./fixtures/contract/alert-channels-list.json";
+import alertChannelCreatedFixture from "./fixtures/contract/alert-channel-created.json";
+import alertSecretRotatedFixture from "./fixtures/contract/alert-secret-rotated.json";
+import alertChannelTestFixture from "./fixtures/contract/alert-channel-test.json";
+import alertStatusFixture from "./fixtures/contract/alert-status.json";
+import alertEvaluateFixture from "./fixtures/contract/alert-evaluate.json";
+import errorAlertRuleNotFoundFixture from "./fixtures/contract/error-alert-rule-not-found.json";
+import errorAlertRuleLimitFixture from "./fixtures/contract/error-alert-rule-limit.json";
+import errorAlertRuleDuplicateFixture from "./fixtures/contract/error-alert-rule-duplicate.json";
+import errorAlertRuleInvalidFixture from "./fixtures/contract/error-alert-rule-invalid.json";
+import errorChannelNotFoundFixture from "./fixtures/contract/error-channel-not-found.json";
+import errorChannelLimitFixture from "./fixtures/contract/error-channel-limit.json";
+import errorWebhookUrlInvalidFixture from "./fixtures/contract/error-webhook-url-invalid.json";
+import errorEmailNotConfiguredFixture from "./fixtures/contract/error-email-not-configured.json";
+import errorNotificationNotFoundFixture from "./fixtures/contract/error-notification-not-found.json";
 
 
 
@@ -867,6 +903,104 @@ describe("Committed Contract Fixtures Validation", () => {
       ProbabilityInputInvalidErrorSchema,
       errorProbabilityInputInvalidFixture,
       "error-probability-input-invalid.json",
+    );
+  });
+
+  it("validates Phase 11 alerts, notifications, channels, and error fixtures", () => {
+    const rules = validateContract(
+      AlertRulesListResponseSchema,
+      alertRulesListFixture,
+      "alert-rules-list.json",
+    );
+    expect(rules.items.length).toBeGreaterThanOrEqual(1);
+
+    validateContract(
+      NotificationsListResponseSchema,
+      alertNotificationsListFixture,
+      "alert-notifications-list.json",
+    );
+    validateContract(
+      UnreadCountResponseSchema,
+      alertUnreadCountFixture,
+      "alert-unread-count.json",
+    );
+    validateContract(
+      AlertChannelsListResponseSchema,
+      alertChannelsListFixture,
+      "alert-channels-list.json",
+    );
+    const createdCh = validateContract(
+      CreateAlertChannelResponseSchema,
+      alertChannelCreatedFixture,
+      "alert-channel-created.json",
+    );
+    expect(createdCh.signing_secret).toBeTruthy();
+
+    validateContract(
+      RotateSecretResponseSchema,
+      alertSecretRotatedFixture,
+      "alert-secret-rotated.json",
+    );
+    validateContract(
+      TestChannelResponseSchema,
+      alertChannelTestFixture,
+      "alert-channel-test.json",
+    );
+    validateContract(
+      AlertsStatusResponseSchema,
+      alertStatusFixture,
+      "alert-status.json",
+    );
+    validateContract(
+      EvaluateAlertsResponseSchema,
+      alertEvaluateFixture,
+      "alert-evaluate.json",
+    );
+
+    validateContract(
+      AlertRuleNotFoundErrorSchema,
+      errorAlertRuleNotFoundFixture,
+      "error-alert-rule-not-found.json",
+    );
+    validateContract(
+      AlertRuleLimitReachedErrorSchema,
+      errorAlertRuleLimitFixture,
+      "error-alert-rule-limit.json",
+    );
+    validateContract(
+      AlertRuleDuplicateErrorSchema,
+      errorAlertRuleDuplicateFixture,
+      "error-alert-rule-duplicate.json",
+    );
+    validateContract(
+      AlertRuleInvalidErrorSchema,
+      errorAlertRuleInvalidFixture,
+      "error-alert-rule-invalid.json",
+    );
+    validateContract(
+      ChannelNotFoundErrorSchema,
+      errorChannelNotFoundFixture,
+      "error-channel-not-found.json",
+    );
+    validateContract(
+      ChannelLimitReachedErrorSchema,
+      errorChannelLimitFixture,
+      "error-channel-limit.json",
+    );
+    validateContract(
+      WebhookUrlInvalidErrorSchema,
+      errorWebhookUrlInvalidFixture,
+      "error-webhook-url-invalid.json",
+    );
+    validateContract(
+      EmailNotConfiguredErrorSchema,
+      errorEmailNotConfiguredFixture,
+      "error-email-not-configured.json",
+    );
+    validateContract(
+      NotificationNotFoundErrorSchema,
+      errorNotificationNotFoundFixture,
+      "error-notification-not-found.json",
     );
   });
 });

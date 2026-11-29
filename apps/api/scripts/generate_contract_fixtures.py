@@ -12,6 +12,7 @@ from uuid import UUID
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app.core.constants import COST_DRAG_USER_ENTERED_NOTE
+from app.services.alert_eval import evaluate_drift_above
 from app.services.benchmark import (
     BenchmarkNavPoint,
     BenchmarkTxnInput,
@@ -25,6 +26,7 @@ from app.services.sip_health import (
     evaluate_portfolio_sip_health,
     what_if_stop,
 )
+from app.services.webhook import derive_channel_secret
 from app.services.xirr import XirrResult
 
 FIXTURE_DIR = (
@@ -1767,6 +1769,159 @@ def generate_fixtures() -> dict[str, Any]:
         "message": "Cannot specify both assumptions and mix overrides at the same time.",
     }
 
+    # --- Phase 11: Alerts, Notifications, Channels & Evaluation ---
+    alert_rule_id = "88888888-8888-8888-8888-888888888881"
+    alert_event_id = "88888888-8888-8888-8888-888888888882"
+    alert_notif_id = "88888888-8888-8888-8888-888888888883"
+    alert_channel_id = "88888888-8888-8888-8888-888888888884"
+    alert_delivery_id = "88888888-8888-8888-8888-888888888885"
+
+    drift_eval_p11 = evaluate_drift_above(
+        portfolio_name="Retirement",
+        threshold_pct=Decimal("5.00"),
+        drift_score=Decimal("10.0000"),
+        rebalance_reason=None,
+        has_open_event=False,
+    )
+    alert_rules_list_data = {
+        "items": [
+            {
+                "id": alert_rule_id,
+                "rule_type": "DRIFT_ABOVE",
+                "portfolio_id": portfolio_id,
+                "portfolio_name": "Retirement",
+                "goal_id": None,
+                "goal_name": None,
+                "threshold_pct": "5.00",
+                "enabled": True,
+                "has_open_event": True,
+                "last_evaluated_at": "2026-11-29T01:45:00Z",
+                "last_value": drift_eval_p11.last_value,
+                "created_at": "2026-11-28T10:00:00Z",
+                "updated_at": "2026-11-29T01:45:00Z",
+            }
+        ],
+        "max_rules": 30,
+    }
+    alert_notifications_list_data = {
+        "items": [
+            {
+                "id": alert_notif_id,
+                "event_id": alert_event_id,
+                "title": drift_eval_p11.title,
+                "body": drift_eval_p11.message,
+                "severity": drift_eval_p11.severity,
+                "read_at": None,
+                "created_at": "2026-11-29T01:45:00Z",
+            }
+        ],
+        "has_more": False,
+    }
+    alert_unread_count_data = {"unread_count": 1}
+
+    sample_secret_v1 = derive_channel_secret(
+        "dev-webhook-signing-key-change-in-production-32chars",
+        alert_channel_id,
+        1,
+    )
+    sample_secret_v2 = derive_channel_secret(
+        "dev-webhook-signing-key-change-in-production-32chars",
+        alert_channel_id,
+        2,
+    )
+    alert_channel_item = {
+        "id": alert_channel_id,
+        "kind": "webhook",
+        "url_host": "hooks.example.com",
+        "url": "https://hooks.example.com/foliopilot",
+        "secret_version": 1,
+        "enabled": True,
+        "created_at": "2026-11-28T10:00:00Z",
+        "updated_at": "2026-11-28T10:00:00Z",
+        "recent_deliveries": [
+            {
+                "id": alert_delivery_id,
+                "status": "sent",
+                "attempts": 1,
+                "last_status_code": 200,
+                "last_error": None,
+                "created_at": "2026-11-29T01:45:01Z",
+            }
+        ],
+    }
+    alert_channels_list_data = {
+        "items": [alert_channel_item],
+        "email_configured": False,
+        "account_email": "investor@example.com",
+        "max_webhooks": 3,
+    }
+    alert_channel_created_data = {
+        "channel": alert_channel_item,
+        "signing_secret": sample_secret_v1,
+    }
+    alert_secret_rotated_data = {
+        "channel_id": alert_channel_id,
+        "secret_version": 2,
+        "signing_secret": sample_secret_v2,
+    }
+    alert_channel_test_data = {
+        "channel_id": alert_channel_id,
+        "delivery_id": alert_delivery_id,
+        "status": "sent",
+        "last_status_code": 200,
+        "last_error": None,
+    }
+    alert_status_data = {
+        "email_configured": False,
+        "email_enabled": False,
+        "webhooks_count": 1,
+        "max_webhooks": 3,
+        "rules_count": 1,
+        "max_rules": 30,
+        "unread_count": 1,
+        "last_evaluated_at": "2026-11-29T01:45:00Z",
+    }
+    alert_evaluate_data = {
+        "evaluated_rules": 1,
+        "opened_events": 1,
+        "renotified_events": 0,
+        "resolved_events": 0,
+        "notifications_created": 1,
+        "deliveries_enqueued": 1,
+        "skipped_rules": 0,
+    }
+    error_alert_rule_not_found = {"code": "ALERT_RULE_NOT_FOUND", "message": "Alert rule not found"}
+    error_alert_rule_limit = {
+        "code": "ALERT_RULE_LIMIT_REACHED",
+        "message": "Maximum limit of 30 alert rules reached.",
+    }
+    error_alert_rule_duplicate = {
+        "code": "ALERT_RULE_DUPLICATE",
+        "message": "An alert rule of this type already exists for that target.",
+    }
+    error_alert_rule_invalid = {
+        "code": "ALERT_RULE_INVALID",
+        "message": "threshold_pct must be between 1.00 and 50.00.",
+    }
+    error_channel_not_found = {"code": "CHANNEL_NOT_FOUND", "message": "Alert channel not found"}
+    error_channel_limit = {
+        "code": "CHANNEL_LIMIT_REACHED",
+        "message": "Maximum limit of 3 webhook channels reached.",
+    }
+    error_webhook_url_invalid = {
+        "code": "WEBHOOK_URL_INVALID",
+        "message": "Webhook URL must use https:// outside development mode.",
+        "details": {"reason": "https_required"},
+    }
+    error_email_not_configured = {
+        "code": "EMAIL_NOT_CONFIGURED",
+        "message": "Email delivery is not configured on this server.",
+    }
+    error_notification_not_found = {
+        "code": "NOTIFICATION_NOT_FOUND",
+        "message": "Notification not found",
+    }
+
     fixtures = {
         "targets.json": targets_data,
         "portfolio-detail.json": portfolio_detail_data,
@@ -1860,6 +2015,24 @@ def generate_fixtures() -> dict[str, Any]:
         "error-benchmark-no-history.json": error_benchmark_no_history,
         "error-cost-input-invalid.json": error_cost_input_invalid,
         "error-probability-input-invalid.json": error_probability_input_invalid,
+        "alert-rules-list.json": alert_rules_list_data,
+        "alert-notifications-list.json": alert_notifications_list_data,
+        "alert-unread-count.json": alert_unread_count_data,
+        "alert-channels-list.json": alert_channels_list_data,
+        "alert-channel-created.json": alert_channel_created_data,
+        "alert-secret-rotated.json": alert_secret_rotated_data,
+        "alert-channel-test.json": alert_channel_test_data,
+        "alert-status.json": alert_status_data,
+        "alert-evaluate.json": alert_evaluate_data,
+        "error-alert-rule-not-found.json": error_alert_rule_not_found,
+        "error-alert-rule-limit.json": error_alert_rule_limit,
+        "error-alert-rule-duplicate.json": error_alert_rule_duplicate,
+        "error-alert-rule-invalid.json": error_alert_rule_invalid,
+        "error-channel-not-found.json": error_channel_not_found,
+        "error-channel-limit.json": error_channel_limit,
+        "error-webhook-url-invalid.json": error_webhook_url_invalid,
+        "error-email-not-configured.json": error_email_not_configured,
+        "error-notification-not-found.json": error_notification_not_found,
     }
 
     for filename, content in fixtures.items():

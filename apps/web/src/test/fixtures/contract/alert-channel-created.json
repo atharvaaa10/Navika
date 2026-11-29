@@ -1,0 +1,23 @@
+{
+  "channel": {
+    "id": "88888888-8888-8888-8888-888888888884",
+    "kind": "webhook",
+    "url_host": "hooks.example.com",
+    "url": "https://hooks.example.com/foliopilot",
+    "secret_version": 1,
+    "enabled": true,
+    "created_at": "2026-11-28T10:00:00Z",
+    "updated_at": "2026-11-28T10:00:00Z",
+    "recent_deliveries": [
+      {
+        "id": "88888888-8888-8888-8888-888888888885",
+        "status": "sent",
+        "attempts": 1,
+        "last_status_code": 200,
+        "last_error": null,
+        "created_at": "2026-11-29T01:45:01Z"
+      }
+    ]
+  },
+  "signing_secret": "f8384554663be6adb024490056200b15911812bdb2650cb62307ee01fa242a60"
+}

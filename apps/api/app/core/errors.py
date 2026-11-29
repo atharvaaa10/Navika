@@ -676,6 +676,121 @@ class ProbabilityInputInvalidError(ValidationError):
         self.code = "PROBABILITY_INPUT_INVALID"
 
 
+# --- Alerts, Notifications, Webhooks & Email Domain Errors (Phase 11) ---
+
+
+class AlertRuleNotFoundError(NotFoundError):
+    """Alert rule does not exist or belongs to another user (HTTP 404)."""
+
+    def __init__(
+        self,
+        message: str = "Alert rule not found",
+        details: Any = None,
+    ) -> None:
+        super().__init__(message=message, details=details)
+        self.code = "ALERT_RULE_NOT_FOUND"
+
+
+class AlertRuleLimitReachedError(ConflictError):
+    """Maximum number of alert rules reached for user (HTTP 409)."""
+
+    def __init__(
+        self,
+        message: str = "Maximum alert rule limit reached",
+        details: Any = None,
+    ) -> None:
+        super().__init__(message=message, details=details)
+        self.code = "ALERT_RULE_LIMIT_REACHED"
+
+
+class AlertRuleDuplicateError(ConflictError):
+    """An alert rule with the same type and target already exists (HTTP 409)."""
+
+    def __init__(
+        self,
+        message: str = "Duplicate alert rule for target",
+        details: Any = None,
+    ) -> None:
+        super().__init__(message=message, details=details)
+        self.code = "ALERT_RULE_DUPLICATE"
+
+
+class AlertRuleInvalidError(ValidationError):
+    """Invalid alert rule parameters (HTTP 422)."""
+
+    def __init__(
+        self,
+        message: str = "Invalid alert rule specification",
+        details: Any = None,
+    ) -> None:
+        super().__init__(message=message, details=details)
+        self.code = "ALERT_RULE_INVALID"
+
+
+class ChannelNotFoundError(NotFoundError):
+    """Alert delivery channel not found or belongs to another user (HTTP 404)."""
+
+    def __init__(
+        self,
+        message: str = "Alert channel not found",
+        details: Any = None,
+    ) -> None:
+        super().__init__(message=message, details=details)
+        self.code = "CHANNEL_NOT_FOUND"
+
+
+class ChannelLimitReachedError(ConflictError):
+    """Maximum webhook/channel limit reached for user (HTTP 409)."""
+
+    def __init__(
+        self,
+        message: str = "Maximum alert channel limit reached",
+        details: Any = None,
+    ) -> None:
+        super().__init__(message=message, details=details)
+        self.code = "CHANNEL_LIMIT_REACHED"
+
+
+class WebhookUrlInvalidError(ValidationError):
+    """Webhook URL failed format, scheme, port, or SSRF validation (HTTP 422)."""
+
+    def __init__(
+        self,
+        message: str = "Invalid or unsafe webhook URL",
+        details: Any = None,
+    ) -> None:
+        super().__init__(message=message, details=details)
+        self.code = "WEBHOOK_URL_INVALID"
+
+
+class EmailNotConfiguredError(AppError):
+    """SMTP email delivery is not configured on this server (HTTP 503)."""
+
+    def __init__(
+        self,
+        message: str = "Email delivery is not configured on this server.",
+        details: Any = None,
+    ) -> None:
+        super().__init__(
+            message=message,
+            code="EMAIL_NOT_CONFIGURED",
+            status_code=503,
+            details=details,
+        )
+
+
+class NotificationNotFoundError(NotFoundError):
+    """Notification does not exist or belongs to another user (HTTP 404)."""
+
+    def __init__(
+        self,
+        message: str = "Notification not found",
+        details: Any = None,
+    ) -> None:
+        super().__init__(message=message, details=details)
+        self.code = "NOTIFICATION_NOT_FOUND"
+
+
 def register_error_handlers(app: FastAPI) -> None:
     """Register custom exception handlers on the FastAPI application."""
 

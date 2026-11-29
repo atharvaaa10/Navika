@@ -1,0 +1,10 @@
+{
+  "email_configured": false,
+  "email_enabled": false,
+  "webhooks_count": 1,
+  "max_webhooks": 3,
+  "rules_count": 1,
+  "max_rules": 30,
+  "unread_count": 1,
+  "last_evaluated_at": "2026-11-29T01:45:00Z"
+}

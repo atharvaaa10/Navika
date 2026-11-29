@@ -3,6 +3,14 @@
 from celery.schedules import crontab
 
 from app.workers.beat_schedule import (
+    ALERT_EVAL_EVENING_IST_HOUR,
+    ALERT_EVAL_EVENING_IST_MINUTE,
+    ALERT_EVAL_EVENING_UTC_HOUR,
+    ALERT_EVAL_EVENING_UTC_MINUTE,
+    ALERT_EVAL_MORNING_IST_HOUR,
+    ALERT_EVAL_MORNING_IST_MINUTE,
+    ALERT_EVAL_MORNING_UTC_HOUR,
+    ALERT_EVAL_MORNING_UTC_MINUTE,
     CELERY_BEAT_SCHEDULE,
     PURGE_TOKENS_HOUR_UTC,
     PURGE_TOKENS_MINUTE_UTC,
@@ -49,3 +57,23 @@ def test_beat_schedule_entries() -> None:
     assert purge_entry["task"] == "purge_stale_document_uploads"
     purge_sched = purge_entry["schedule"]
     assert isinstance(purge_sched, crontab)
+
+    # 07:15 IST = 01:45 UTC; 23:15 IST = 17:45 UTC
+    assert (ALERT_EVAL_MORNING_IST_HOUR, ALERT_EVAL_MORNING_IST_MINUTE) == (7, 15)
+    assert (ALERT_EVAL_MORNING_UTC_HOUR, ALERT_EVAL_MORNING_UTC_MINUTE) == (1, 45)
+    assert (ALERT_EVAL_EVENING_IST_HOUR, ALERT_EVAL_EVENING_IST_MINUTE) == (23, 15)
+    assert (ALERT_EVAL_EVENING_UTC_HOUR, ALERT_EVAL_EVENING_UTC_MINUTE) == (17, 45)
+
+    assert "evaluate-alerts-morning" in CELERY_BEAT_SCHEDULE
+    m_alert = CELERY_BEAT_SCHEDULE["evaluate-alerts-morning"]
+    assert m_alert["task"] == "evaluate_alerts"
+    m_sched = m_alert["schedule"]
+    assert isinstance(m_sched, crontab)
+    assert 1 in m_sched.hour and 45 in m_sched.minute
+
+    assert "evaluate-alerts-evening" in CELERY_BEAT_SCHEDULE
+    e_alert = CELERY_BEAT_SCHEDULE["evaluate-alerts-evening"]
+    assert e_alert["task"] == "evaluate_alerts"
+    e_sched = e_alert["schedule"]
+    assert isinstance(e_sched, crontab)
+    assert 17 in e_sched.hour and 45 in e_sched.minute

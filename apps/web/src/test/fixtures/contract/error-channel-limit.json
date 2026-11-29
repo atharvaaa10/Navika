@@ -1,0 +1,4 @@
+{
+  "code": "CHANNEL_LIMIT_REACHED",
+  "message": "Maximum limit of 3 webhook channels reached."
+}

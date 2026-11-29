@@ -1,0 +1,4 @@
+{
+  "code": "ALERT_RULE_LIMIT_REACHED",
+  "message": "Maximum limit of 30 alert rules reached."
+}

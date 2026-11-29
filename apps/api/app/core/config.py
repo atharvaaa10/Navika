@@ -7,6 +7,7 @@ from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEV_DEFAULT_JWT_SECRET = "dev-insecure-secret-key-change-in-production-min-32-chars"
+DEV_DEFAULT_WEBHOOK_SIGNING_KEY = "dev-webhook-signing-key-change-in-production-min-32-chars"
 
 
 class Settings(BaseSettings):
@@ -76,6 +77,16 @@ class Settings(BaseSettings):
     EVAL_JUDGE_ENABLED: bool = False
     EVAL_JUDGE_MODEL: str | None = None
 
+    # Alerts, Webhooks & Email (Phase 11)
+    WEBHOOK_SIGNING_KEY: str = DEV_DEFAULT_WEBHOOK_SIGNING_KEY
+    EMAIL_PROVIDER: str = "none"  # "none" | "smtp"
+    SMTP_HOST: str | None = None
+    SMTP_PORT: int | None = 587
+    SMTP_USERNAME: str | None = None
+    SMTP_PASSWORD: str | None = None
+    SMTP_USE_TLS: bool = True
+    EMAIL_FROM: str | None = None
+
     @field_validator(
         "LLM_BASE_URL",
         "LLM_API_KEY",
@@ -90,6 +101,10 @@ class Settings(BaseSettings):
         "EVAL_DATABASE_URL",
         "EVAL_REDIS_URL",
         "EVAL_JUDGE_MODEL",
+        "SMTP_HOST",
+        "SMTP_USERNAME",
+        "SMTP_PASSWORD",
+        "EMAIL_FROM",
         mode="before",
     )
     @classmethod
@@ -98,7 +113,7 @@ class Settings(BaseSettings):
             return None
         return value
 
-    @field_validator("EMBEDDING_DIMENSIONS", mode="before")
+    @field_validator("EMBEDDING_DIMENSIONS", "SMTP_PORT", mode="before")
     @classmethod
     def parse_optional_int(cls, value: object) -> object:
         if isinstance(value, str) and value.strip() == "":
@@ -138,6 +153,19 @@ class Settings(BaseSettings):
                 raise ValueError(
                     "JWT_SECRET must be explicitly set to a secure secret of >= 32 chars "
                     f"outside development mode (current ENVIRONMENT={self.ENVIRONMENT!r})"
+                )
+            if (
+                self.ENVIRONMENT == "production"
+                and "WEBHOOK_SIGNING_KEY" in self.model_fields_set
+                and (
+                    not self.WEBHOOK_SIGNING_KEY
+                    or self.WEBHOOK_SIGNING_KEY == DEV_DEFAULT_WEBHOOK_SIGNING_KEY
+                    or len(self.WEBHOOK_SIGNING_KEY) < 32
+                )
+            ):
+                raise ValueError(
+                    "WEBHOOK_SIGNING_KEY must be explicitly set to a secure secret of >= 32 chars "
+                    "in production"
                 )
         if (
             self.ENVIRONMENT == "production"
@@ -218,6 +246,17 @@ class Settings(BaseSettings):
     @property
     def assistant_log_content(self) -> bool:
         return self.ASSISTANT_LOG_CONTENT
+
+    @property
+    def email_configured(self) -> bool:
+        """Return True when SMTP email delivery is completely configured."""
+        return (
+            (self.EMAIL_PROVIDER or "").strip().lower() == "smtp"
+            and bool(self.SMTP_HOST and self.SMTP_HOST.strip())
+            and self.SMTP_PORT is not None
+            and self.SMTP_PORT > 0
+            and bool(self.EMAIL_FROM and self.EMAIL_FROM.strip())
+        )
 
 
 @lru_cache

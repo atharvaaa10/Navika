@@ -344,6 +344,16 @@ All API responses must strictly follow the standard envelope:
   - `COST_INPUT_INVALID` (HTTP 422): Invalid TER value, precision, or cost drag horizon/return parameter.
   - `PROBABILITY_INPUT_INVALID` (HTTP 422): Invalid Monte Carlo assumptions/mix combination, path/work-cap bounds, or input amount.
 
+## 21. Phase 11 Alerts, Notifications & Delivery Conventions
+- **Full Spec**: [docs/alerts.md](docs/alerts.md).
+- **Single Open Incident & Hysteresis**: Pure state machine (`alert_state.py`) + PostgreSQL partial unique index (`uq_alert_events_one_open_per_rule WHERE resolved_at IS NULL`) ensure atomic deduplication, `0.50%` drift hysteresis (`alert_eval.py`), 7-day re-notify cooldown, and silent resolution. User-`skipped` SIP installments never trigger `SIP_DELAYED`.
+- **Rate Limits & Caching**: All alerts API routes set `Cache-Control: no-store` and enforce per-user rate limits (`ALERT_API_REQUESTS_PER_MIN = 120/min`, `ALERT_EVALUATE_MANUAL_PER_HOUR = 3/hr`, `ALERT_CHANNEL_TEST_PER_HOUR = 5/hr`) with `429 RATE_LIMITED` and `Retry-After`.
+- **Delivery Security & Secret Redaction**: Webhook secrets (`WEBHOOK_SIGNING_KEY` HMAC-derived) appear only at channel creation and rotation; `signing_secret`, message bodies, and full webhook paths/tokens are never logged. SSRF validation runs at both creation and immediately pre-send (`follow_redirects=False`, response body unread). Email delivery is account-only (`users.email`), capped at `ALERT_EMAILS_PER_USER_PER_DAY` (`5/day`), and requires `EMAIL_PROVIDER=smtp`.
+- **Error Codes**:
+  - `ALERT_RULE_NOT_FOUND` (HTTP 404), `ALERT_RULE_LIMIT_REACHED` (HTTP 409), `ALERT_RULE_DUPLICATE` (HTTP 409), `ALERT_RULE_INVALID` (HTTP 422)
+  - `CHANNEL_NOT_FOUND` (HTTP 404), `CHANNEL_LIMIT_REACHED` (HTTP 409), `WEBHOOK_URL_INVALID` (HTTP 422), `EMAIL_NOT_CONFIGURED` (HTTP 503)
+  - `NOTIFICATION_NOT_FOUND` (HTTP 404)
+
 
 
 

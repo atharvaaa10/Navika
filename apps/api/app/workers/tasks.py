@@ -17,11 +17,13 @@ from app.core.config import Settings, get_settings
 from app.core.constants import DOCUMENT_PROCESSING_TIMEOUT_MIN, DOCUMENT_STALE_UPLOAD_HOURS
 from app.core.logging import get_logger
 from app.core.redis_lock import acquire_lock, release_lock
+from app.repositories.alerts import AlertRepository
 from app.repositories.documents import DocumentRepository
 from app.repositories.funds import FundRepository
 from app.repositories.imports import ImportRepository
 from app.repositories.refresh_tokens import RefreshTokenRepository
 from app.repositories.sync_runs import SyncRunRepository
+from app.services.alert_service import AlertService
 from app.services.fund_sync import sync_amfi_funds_and_nav
 from app.services.ingest_service import IngestService
 from app.services.nav_backfill import backfill_fund_nav_history
@@ -35,6 +37,9 @@ LOCK_TIMEOUT_AMFI_SYNC = 900  # 15 minutes
 
 LOCK_KEY_SIP_EXECUTION = "lock:execute_due_sip_installments"
 LOCK_TIMEOUT_SIP_EXECUTION = 600  # 10 minutes
+
+LOCK_KEY_ALERTS_EVAL = "lock:evaluate_alerts"
+LOCK_TIMEOUT_ALERTS_EVAL = 600  # 10 minutes
 
 
 @celery_app.task(name="ping")  # type: ignore[untyped-decorator]
@@ -590,3 +595,139 @@ async def _async_purge_stale_document_uploads(
 def purge_stale_document_uploads(db_url: str | None = None) -> dict[str, int]:
     """Daily Celery Beat task purging stale document staging uploads and timed-out jobs."""
     return asyncio.run(_async_purge_stale_document_uploads(db_url=db_url))
+
+
+async def _async_evaluate_alerts(
+    *,
+    db_url: str | None = None,
+    redis_url: str | None = None,
+    now_utc: datetime | None = None,
+    batch_size: int = 50,
+    enqueue_delivery: bool = True,
+) -> dict[str, Any]:
+    """Evaluate alerts across users in batches with Redis distributed lock and per-user isolation."""
+    target_db = _get_target_db_url(db_url)
+    target_redis = _get_target_redis_url(redis_url)
+    settings = get_settings()
+    ref_now = now_utc or datetime.now(UTC)
+
+    pool = ConnectionPool.from_url(target_redis, decode_responses=False)
+    redis_client = Redis(connection_pool=pool)
+    lock_token = await acquire_lock(redis_client, LOCK_KEY_ALERTS_EVAL, LOCK_TIMEOUT_ALERTS_EVAL)
+    if lock_token is None:
+        await redis_client.aclose()
+        await pool.disconnect()
+        logger.info("evaluate_alerts_skipped_locked")
+        return {"status": "skipped", "reason": "lock_held"}
+
+    engine = create_async_engine(target_db, poolclass=NullPool)
+    session_factory = async_sessionmaker(
+        bind=engine,
+        class_=AsyncSession,
+        expire_on_commit=False,
+    )
+    users_ok = 0
+    users_failed = 0
+    notifications_total = 0
+
+    try:
+        offset = 0
+        while True:
+            async with session_factory() as list_sess:
+                user_ids = await AlertRepository.list_user_ids_with_enabled_rules_batch(
+                    list_sess, offset=offset, limit=batch_size
+                )
+            if not user_ids:
+                break
+            offset += len(user_ids)
+
+            for uid in user_ids:
+                try:
+                    async with session_factory() as user_sess:
+                        summary, _dids = await AlertService.evaluate_user_alerts(
+                            user_sess,
+                            user_id=uid,
+                            now_utc=ref_now,
+                            settings=settings,
+                            enqueue_delivery=enqueue_delivery,
+                        )
+                    users_ok += 1
+                    notifications_total += summary.notifications_created
+                except Exception as exc:
+                    users_failed += 1
+                    logger.warning(
+                        "evaluate_alerts_user_failed",
+                        error_type=type(exc).__name__,
+                    )
+        logger.info(
+            "evaluate_alerts_finished",
+            users_ok=users_ok,
+            users_failed=users_failed,
+            notifications_total=notifications_total,
+        )
+        return {
+            "status": "complete",
+            "users_ok": users_ok,
+            "users_failed": users_failed,
+            "notifications_total": notifications_total,
+        }
+    finally:
+        await release_lock(redis_client, LOCK_KEY_ALERTS_EVAL, lock_token)
+        await redis_client.aclose()
+        await pool.disconnect()
+        await engine.dispose()
+
+
+@celery_app.task(name="evaluate_alerts")  # type: ignore[untyped-decorator]
+def evaluate_alerts(db_url: str | None = None, redis_url: str | None = None) -> dict[str, Any]:
+    """Scheduled Celery Beat task evaluating alert rules across users."""
+    return asyncio.run(_async_evaluate_alerts(db_url=db_url, redis_url=redis_url))
+
+
+async def _async_deliver_notification(
+    delivery_id_str: str,
+    *,
+    db_url: str | None = None,
+    now_utc: datetime | None = None,
+) -> int | None:
+    target_db = _get_target_db_url(db_url)
+    ref_now = now_utc or datetime.now(UTC)
+    try:
+        d_uuid = UUID(delivery_id_str)
+    except ValueError:
+        return None
+
+    engine = create_async_engine(target_db, poolclass=NullPool)
+    session_factory = async_sessionmaker(
+        bind=engine,
+        class_=AsyncSession,
+        expire_on_commit=False,
+    )
+    try:
+        async with session_factory() as session:
+            return await AlertService.process_delivery(
+                session,
+                d_uuid,
+                now_utc=ref_now,
+            )
+    finally:
+        await engine.dispose()
+
+
+@celery_app.task(  # type: ignore[untyped-decorator]
+    name="deliver_notification_delivery",
+    bind=True,
+    max_retries=3,
+    soft_time_limit=30,
+    time_limit=45,
+)
+def deliver_notification_delivery(
+    self: Task,
+    delivery_id_str: str,
+    db_url: str | None = None,
+) -> dict[str, Any]:
+    """Deliver a single webhook or email notification with backoff (1m, 5m, 30m)."""
+    retry_delay = asyncio.run(_async_deliver_notification(delivery_id_str, db_url=db_url))
+    if retry_delay is not None:
+        raise self.retry(countdown=retry_delay)
+    return {"status": "done", "delivery_id": delivery_id_str}

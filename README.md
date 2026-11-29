@@ -393,4 +393,5 @@ flowchart TD
 - **Phase 8**: AI investment assistant & factsheet RAG (pgvector)
 - **Phase 9**: Evaluation harness & system verification (Built)
 - **Phase 10**: SIP health, benchmark comparison, user-entered cost drag & Monte Carlo goal probability (Built) — see [docs/insights.md](docs/insights.md)
+- **Phase 11**: Scheduled alerts (`DRIFT_ABOVE`, `SIP_DELAYED`, `GOAL_OFF_TRACK`), in-app notifications, signed webhooks & account-only email delivery (Built) — see [docs/alerts.md](docs/alerts.md)
 

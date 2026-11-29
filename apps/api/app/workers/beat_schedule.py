@@ -3,6 +3,14 @@
 from celery.schedules import crontab
 
 from app.core.constants import (
+    ALERT_EVAL_EVENING_HOUR_IST,
+    ALERT_EVAL_EVENING_HOUR_UTC,
+    ALERT_EVAL_EVENING_MINUTE_IST,
+    ALERT_EVAL_EVENING_MINUTE_UTC,
+    ALERT_EVAL_MORNING_HOUR_IST,
+    ALERT_EVAL_MORNING_HOUR_UTC,
+    ALERT_EVAL_MORNING_MINUTE_IST,
+    ALERT_EVAL_MORNING_MINUTE_UTC,
     DOCUMENT_PURGE_BEAT_HOUR_IST,
     DOCUMENT_PURGE_BEAT_HOUR_UTC,
     DOCUMENT_PURGE_BEAT_MINUTE_IST,
@@ -49,7 +57,33 @@ DOCUMENT_PURGE_MINUTE_IST = DOCUMENT_PURGE_BEAT_MINUTE_IST
 DOCUMENT_PURGE_HOUR_UTC = DOCUMENT_PURGE_BEAT_HOUR_UTC
 DOCUMENT_PURGE_MINUTE_UTC = DOCUMENT_PURGE_BEAT_MINUTE_UTC
 
+# Alert rule evaluation schedule times (after NAV sync & SIP execution):
+# Morning: 07:15 Asia/Kolkata (IST) -> 01:45 UTC
+# Evening: 23:15 Asia/Kolkata (IST) -> 17:45 UTC
+ALERT_EVAL_MORNING_IST_HOUR = ALERT_EVAL_MORNING_HOUR_IST
+ALERT_EVAL_MORNING_IST_MINUTE = ALERT_EVAL_MORNING_MINUTE_IST
+ALERT_EVAL_MORNING_UTC_HOUR = ALERT_EVAL_MORNING_HOUR_UTC
+ALERT_EVAL_MORNING_UTC_MINUTE = ALERT_EVAL_MORNING_MINUTE_UTC
+ALERT_EVAL_EVENING_IST_HOUR = ALERT_EVAL_EVENING_HOUR_IST
+ALERT_EVAL_EVENING_IST_MINUTE = ALERT_EVAL_EVENING_MINUTE_IST
+ALERT_EVAL_EVENING_UTC_HOUR = ALERT_EVAL_EVENING_HOUR_UTC
+ALERT_EVAL_EVENING_UTC_MINUTE = ALERT_EVAL_EVENING_MINUTE_UTC
+
 CELERY_BEAT_SCHEDULE: dict[str, dict[str, object]] = {
+    "evaluate-alerts-morning": {
+        "task": "evaluate_alerts",
+        "schedule": crontab(
+            hour=ALERT_EVAL_MORNING_UTC_HOUR,
+            minute=ALERT_EVAL_MORNING_UTC_MINUTE,
+        ),
+    },
+    "evaluate-alerts-evening": {
+        "task": "evaluate_alerts",
+        "schedule": crontab(
+            hour=ALERT_EVAL_EVENING_UTC_HOUR,
+            minute=ALERT_EVAL_EVENING_UTC_MINUTE,
+        ),
+    },
     "purge-stale-document-uploads-daily": {
         "task": "purge_stale_document_uploads",
         "schedule": crontab(

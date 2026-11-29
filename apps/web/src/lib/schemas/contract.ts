@@ -1473,6 +1473,195 @@ export const ProbabilityInputInvalidErrorSchema = z.object({
   details: z.unknown().optional(),
 });
 
+// ==============================================================================
+// Phase 11: Alerts, Notifications, Delivery Channels & Evaluation
+// ==============================================================================
+
+export const AlertRuleItemSchema = z.object({
+  id: z.string().uuid(),
+  rule_type: z.enum(["DRIFT_ABOVE", "SIP_DELAYED", "GOAL_OFF_TRACK"]),
+  portfolio_id: z.string().uuid().nullable(),
+  portfolio_name: z.string().nullable(),
+  goal_id: z.string().uuid().nullable(),
+  goal_name: z.string().nullable(),
+  threshold_pct: z.string().nullable(),
+  enabled: z.boolean(),
+  has_open_event: z.boolean(),
+  last_evaluated_at: z.string().nullable(),
+  last_value: z.string().nullable(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+export type AlertRuleItem = z.infer<typeof AlertRuleItemSchema>;
+
+export const AlertRulesListResponseSchema = z.object({
+  items: z.array(AlertRuleItemSchema),
+  max_rules: z.number(),
+});
+export type AlertRulesListResponse = z.infer<typeof AlertRulesListResponseSchema>;
+
+export const DeleteAlertRuleResponseSchema = z.object({
+  id: z.string().uuid(),
+  deleted: z.boolean(),
+});
+
+export const NotificationItemSchema = z.object({
+  id: z.string().uuid(),
+  event_id: z.string().uuid().nullable(),
+  title: z.string(),
+  body: z.string(),
+  severity: z.enum(["info", "warning"]),
+  read_at: z.string().nullable(),
+  created_at: z.string(),
+});
+export type NotificationItem = z.infer<typeof NotificationItemSchema>;
+
+export const NotificationsListResponseSchema = z.object({
+  items: z.array(NotificationItemSchema),
+  has_more: z.boolean(),
+});
+export type NotificationsListResponse = z.infer<typeof NotificationsListResponseSchema>;
+
+export const UnreadCountResponseSchema = z.object({
+  unread_count: z.number(),
+});
+export type UnreadCountResponse = z.infer<typeof UnreadCountResponseSchema>;
+
+export const MarkAllReadResponseSchema = z.object({
+  marked_count: z.number(),
+});
+
+export const DeleteNotificationResponseSchema = z.object({
+  id: z.string().uuid(),
+  deleted: z.boolean(),
+});
+
+export const DeliverySummarySchema = z.object({
+  id: z.string().uuid(),
+  status: z.enum(["pending", "sent", "failed", "suppressed"]),
+  attempts: z.number(),
+  last_status_code: z.number().nullable(),
+  last_error: z.string().nullable(),
+  created_at: z.string(),
+});
+
+export const AlertChannelItemSchema = z.object({
+  id: z.string().uuid(),
+  kind: z.enum(["webhook", "email"]),
+  url_host: z.string().nullable(),
+  url: z.string().nullable(),
+  secret_version: z.number(),
+  enabled: z.boolean(),
+  created_at: z.string(),
+  updated_at: z.string(),
+  recent_deliveries: z.array(DeliverySummarySchema),
+});
+export type AlertChannelItem = z.infer<typeof AlertChannelItemSchema>;
+
+export const AlertChannelsListResponseSchema = z.object({
+  items: z.array(AlertChannelItemSchema),
+  email_configured: z.boolean(),
+  account_email: z.string(),
+  max_webhooks: z.number(),
+});
+export type AlertChannelsListResponse = z.infer<typeof AlertChannelsListResponseSchema>;
+
+export const CreateAlertChannelResponseSchema = z.object({
+  channel: AlertChannelItemSchema,
+  signing_secret: z.string().nullable(),
+});
+export type CreateAlertChannelResponse = z.infer<typeof CreateAlertChannelResponseSchema>;
+
+export const RotateSecretResponseSchema = z.object({
+  channel_id: z.string().uuid(),
+  secret_version: z.number(),
+  signing_secret: z.string(),
+});
+export type RotateSecretResponse = z.infer<typeof RotateSecretResponseSchema>;
+
+export const DeleteAlertChannelResponseSchema = z.object({
+  id: z.string().uuid(),
+  deleted: z.boolean(),
+});
+
+export const TestChannelResponseSchema = z.object({
+  channel_id: z.string().uuid(),
+  delivery_id: z.string().uuid(),
+  status: z.enum(["pending", "sent", "failed", "suppressed"]),
+  last_status_code: z.number().nullable(),
+  last_error: z.string().nullable(),
+});
+export type TestChannelResponse = z.infer<typeof TestChannelResponseSchema>;
+
+export const AlertsStatusResponseSchema = z.object({
+  email_configured: z.boolean(),
+  email_enabled: z.boolean(),
+  webhooks_count: z.number(),
+  max_webhooks: z.number(),
+  rules_count: z.number(),
+  max_rules: z.number(),
+  unread_count: z.number(),
+  last_evaluated_at: z.string().nullable(),
+});
+export type AlertsStatusResponse = z.infer<typeof AlertsStatusResponseSchema>;
+
+export const EvaluateAlertsResponseSchema = z.object({
+  evaluated_rules: z.number(),
+  opened_events: z.number(),
+  renotified_events: z.number(),
+  resolved_events: z.number(),
+  notifications_created: z.number(),
+  deliveries_enqueued: z.number(),
+  skipped_rules: z.number(),
+});
+export type EvaluateAlertsResponse = z.infer<typeof EvaluateAlertsResponseSchema>;
+
+export const AlertRuleNotFoundErrorSchema = z.object({
+  code: z.literal("ALERT_RULE_NOT_FOUND"),
+  message: z.string(),
+  details: z.unknown().optional(),
+});
+export const AlertRuleLimitReachedErrorSchema = z.object({
+  code: z.literal("ALERT_RULE_LIMIT_REACHED"),
+  message: z.string(),
+  details: z.unknown().optional(),
+});
+export const AlertRuleDuplicateErrorSchema = z.object({
+  code: z.literal("ALERT_RULE_DUPLICATE"),
+  message: z.string(),
+  details: z.unknown().optional(),
+});
+export const AlertRuleInvalidErrorSchema = z.object({
+  code: z.literal("ALERT_RULE_INVALID"),
+  message: z.string(),
+  details: z.unknown().optional(),
+});
+export const ChannelNotFoundErrorSchema = z.object({
+  code: z.literal("CHANNEL_NOT_FOUND"),
+  message: z.string(),
+  details: z.unknown().optional(),
+});
+export const ChannelLimitReachedErrorSchema = z.object({
+  code: z.literal("CHANNEL_LIMIT_REACHED"),
+  message: z.string(),
+  details: z.unknown().optional(),
+});
+export const WebhookUrlInvalidErrorSchema = z.object({
+  code: z.literal("WEBHOOK_URL_INVALID"),
+  message: z.string(),
+  details: z.unknown().optional(),
+});
+export const EmailNotConfiguredErrorSchema = z.object({
+  code: z.literal("EMAIL_NOT_CONFIGURED"),
+  message: z.string(),
+  details: z.unknown().optional(),
+});
+export const NotificationNotFoundErrorSchema = z.object({
+  code: z.literal("NOTIFICATION_NOT_FOUND"),
+  message: z.string(),
+  details: z.unknown().optional(),
+});
+
 
 
 

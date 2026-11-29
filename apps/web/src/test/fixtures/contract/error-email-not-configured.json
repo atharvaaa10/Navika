@@ -1,0 +1,4 @@
+{
+  "code": "EMAIL_NOT_CONFIGURED",
+  "message": "Email delivery is not configured on this server."
+}
