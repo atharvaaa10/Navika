@@ -466,13 +466,17 @@ async def test_insights_ownership_404_and_401_and_rate_limit(
         await client.delete(f"/api/v1/fund-costs/{SYNTHETIC_PPFC.scheme_code}", headers=headers_b)
     ).status_code == 404
 
-    # Rate limit check (ANALYTICS_REQUESTS_PER_MIN) on dedicated user
+    # Rate limit check (ANALYTICS_REQUESTS_PER_MIN) on dedicated user with pinned clock
     headers_rl = await _auth_headers(client, "ins_rl_user@example.com")
     port_rl = await _create_portfolio(client, headers_rl)
-    for _ in range(ANALYTICS_REQUESTS_PER_MIN):
-        ok_r = await client.get(f"/api/v1/portfolios/{port_rl}/sip-health", headers=headers_rl)
-        assert ok_r.status_code == 200
-    blocked = await client.get(f"/api/v1/portfolios/{port_rl}/sip-health", headers=headers_rl)
-    assert blocked.status_code == 429
-    assert blocked.json()["error"]["code"] == "RATE_LIMITED"
-    assert "Retry-After" in blocked.headers
+    _set_clock(client, datetime(2026, 4, 15, 10, 0, 0, tzinfo=UTC))
+    try:
+        for _ in range(ANALYTICS_REQUESTS_PER_MIN):
+            ok_r = await client.get(f"/api/v1/portfolios/{port_rl}/sip-health", headers=headers_rl)
+            assert ok_r.status_code == 200
+        blocked = await client.get(f"/api/v1/portfolios/{port_rl}/sip-health", headers=headers_rl)
+        assert blocked.status_code == 429
+        assert blocked.json()["error"]["code"] == "RATE_LIMITED"
+        assert "Retry-After" in blocked.headers
+    finally:
+        _clear_clock(client)
