@@ -1,0 +1,7 @@
+{
+  "code": "BENCHMARK_NOT_TRACKED",
+  "message": "Benchmark scheme 120716 is not tracked yet. Track the fund first to populate NAV history.",
+  "details": {
+    "scheme_code": 120716
+  }
+}

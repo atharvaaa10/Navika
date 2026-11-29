@@ -1,0 +1,42 @@
+{
+  "portfolio_id": "11111111-1111-1111-1111-111111111111",
+  "benchmark": {
+    "scheme_code": 120716,
+    "name": "UTI Nifty 50 Index Fund - Direct Growth",
+    "amc": "UTI Mutual Fund"
+  },
+  "as_of": "2026-04-15",
+  "benchmark_value": "3750.00",
+  "portfolio_value": "3600.00",
+  "difference": "-150.00",
+  "benchmark_xirr": {
+    "rate": "0.814313",
+    "reason": null,
+    "short_period": false,
+    "ambiguous": false,
+    "flows_count": 3,
+    "first_flow_date": "2025-01-01",
+    "last_flow_date": "2026-04-15",
+    "excluded_funds": 0
+  },
+  "portfolio_xirr": {
+    "rate": "0.680000",
+    "reason": null,
+    "short_period": false,
+    "ambiguous": false,
+    "flows_count": 3,
+    "first_flow_date": "2025-01-01",
+    "last_flow_date": "2026-04-15",
+    "excluded_funds": 0
+  },
+  "xirr_difference": "-0.134313",
+  "benchmark_units": "150.0000",
+  "terminal_nav": "25.00",
+  "terminal_nav_date": "2026-04-15",
+  "flags": {
+    "benchmark_insufficient_units": false,
+    "benchmark_history_starts_late": false,
+    "nav_gap_days": 0,
+    "nav_gap_count": 0
+  }
+}

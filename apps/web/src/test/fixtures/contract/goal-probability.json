@@ -1,0 +1,25 @@
+{
+  "goal_id": "77777777-7777-7777-7777-777777777771",
+  "goal_name": "House Down Payment",
+  "target_amount": "250000.00",
+  "target_date": "2027-04-15",
+  "months": 12,
+  "current_value": "100000.00",
+  "monthly_sip": "10000.00",
+  "probability_pct": "36.50",
+  "p10": "202303.26",
+  "p50": "238625.25",
+  "p90": "278840.86",
+  "mean": "240252.12",
+  "deterministic_projected_value": "240775.78",
+  "paths": 1000,
+  "seed": 42,
+  "assumptions": {
+    "annual_return_pct": "12.00",
+    "annual_vol_pct": "16.00",
+    "source": "portfolio_weighted",
+    "equity_pct": null,
+    "note": "Illustrative assumptions, not a forecast."
+  },
+  "note": "Illustrative assumptions, not a forecast."
+}

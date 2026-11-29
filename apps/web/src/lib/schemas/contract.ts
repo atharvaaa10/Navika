@@ -1274,6 +1274,205 @@ export const EmbeddingModelChangedErrorSchema = z.object({
   details: z.unknown().optional(),
 });
 
+// ==============================================================================
+// Phase 10: SIP Health, Benchmark Comparison, Cost Drag & Goal Probability
+// ==============================================================================
+
+export const SipHealthItemSchema = z.object({
+  sip_id: z.string().uuid(),
+  scheme_code: z.number(),
+  fund_name: z.string(),
+  status: z.string(),
+  health_label: z.enum(["healthy", "attention", "at_risk"]),
+  expected_installments: z.number(),
+  executed: z.number(),
+  skipped: z.number(),
+  pending_delayed: z.number(),
+  missed: z.number(),
+  adherence_pct: z.string().nullable(),
+  current_streak: z.number(),
+  total_invested: z.string(),
+  units_acquired: z.string(),
+  next_due_date: z.string().nullable(),
+});
+export type SipHealthItem = z.infer<typeof SipHealthItemSchema>;
+
+export const SipHealthSummarySchema = z.object({
+  total_sips: z.number(),
+  healthy_count: z.number(),
+  attention_count: z.number(),
+  at_risk_count: z.number(),
+  expected_installments: z.number(),
+  executed: z.number(),
+  skipped: z.number(),
+  pending_delayed: z.number(),
+  missed: z.number(),
+  overall_adherence_pct: z.string().nullable(),
+});
+export type SipHealthSummary = z.infer<typeof SipHealthSummarySchema>;
+
+export const SipStopWhatIfSchema = z.object({
+  monthly_amount: z.string(),
+  months_total: z.number(),
+  stop_after_months: z.number(),
+  annual_return_pct: z.string(),
+  stopped_corpus: z.string(),
+  continuing_corpus: z.string(),
+  difference: z.string(),
+});
+export type SipStopWhatIf = z.infer<typeof SipStopWhatIfSchema>;
+
+export const SipHealthResponseSchema = z.object({
+  portfolio_id: z.string().uuid(),
+  as_of: z.string(),
+  summary: SipHealthSummarySchema,
+  sips: z.array(SipHealthItemSchema),
+  what_if: SipStopWhatIfSchema.nullable(),
+});
+export type SipHealthResponse = z.infer<typeof SipHealthResponseSchema>;
+
+export const BenchmarkFundSchema = z.object({
+  scheme_code: z.number(),
+  name: z.string(),
+  amc: z.string().nullable(),
+});
+
+export const BenchmarkFlagsSchema = z.object({
+  benchmark_insufficient_units: z.boolean(),
+  benchmark_history_starts_late: z.boolean(),
+  nav_gap_days: z.number(),
+  nav_gap_count: z.number(),
+});
+
+export const BenchmarkComparisonResponseSchema = z.object({
+  portfolio_id: z.string().uuid(),
+  benchmark: BenchmarkFundSchema,
+  as_of: z.string(),
+  benchmark_value: z.string(),
+  portfolio_value: z.string(),
+  difference: z.string(),
+  benchmark_xirr: XirrResultSchema,
+  portfolio_xirr: XirrResultSchema,
+  xirr_difference: z.string().nullable(),
+  benchmark_units: z.string(),
+  terminal_nav: z.string().nullable(),
+  terminal_nav_date: z.string().nullable(),
+  flags: BenchmarkFlagsSchema,
+});
+export type BenchmarkComparisonResponse = z.infer<
+  typeof BenchmarkComparisonResponseSchema
+>;
+
+export const FundCostItemSchema = z.object({
+  scheme_code: z.number(),
+  fund_name: z.string(),
+  asset_class: z.string(),
+  expense_ratio_pct: z.string(),
+  updated_at: z.string(),
+});
+export type FundCostItem = z.infer<typeof FundCostItemSchema>;
+
+export const FundCostListResponseSchema = z.object({
+  items: z.array(FundCostItemSchema),
+  note: z.string(),
+});
+export type FundCostListResponse = z.infer<typeof FundCostListResponseSchema>;
+
+export const DeleteFundCostResponseSchema = z.object({
+  scheme_code: z.number(),
+  deleted: z.boolean(),
+});
+export type DeleteFundCostResponse = z.infer<typeof DeleteFundCostResponseSchema>;
+
+export const CostDragFundRowSchema = z.object({
+  scheme_code: z.number(),
+  fund_name: z.string(),
+  asset_class: z.string(),
+  position_value: z.string(),
+  expense_ratio_pct: z.string().nullable(),
+  annual_cost_inr: z.string().nullable(),
+  projected_drag_inr: z.string().nullable(),
+  has_ter: z.boolean(),
+});
+export type CostDragFundRow = z.infer<typeof CostDragFundRowSchema>;
+
+export const MissingTerFundSchema = z.object({
+  scheme_code: z.number(),
+  fund_name: z.string(),
+  asset_class: z.string(),
+  position_value: z.string(),
+});
+export type MissingTerFund = z.infer<typeof MissingTerFundSchema>;
+
+export const PortfolioCostDragResponseSchema = z.object({
+  portfolio_id: z.string().uuid(),
+  years: z.number(),
+  gross_return_pct: z.string(),
+  total_portfolio_value: z.string(),
+  covered_value: z.string(),
+  weighted_avg_ter_pct: z.string().nullable(),
+  total_annual_cost_inr: z.string(),
+  total_projected_drag_inr: z.string(),
+  funds: z.array(CostDragFundRowSchema),
+  missing_ter_funds: z.array(MissingTerFundSchema),
+  note: z.string(),
+});
+export type PortfolioCostDragResponse = z.infer<typeof PortfolioCostDragResponseSchema>;
+
+export const ProbabilityAssumptionsSchema = z.object({
+  annual_return_pct: z.string(),
+  annual_vol_pct: z.string(),
+  source: z.string(),
+  equity_pct: z.string().nullable().optional(),
+  note: z.string(),
+});
+export type ProbabilityAssumptions = z.infer<typeof ProbabilityAssumptionsSchema>;
+
+export const GoalProbabilityResponseSchema = z.object({
+  goal_id: z.string().uuid().nullable().optional(),
+  goal_name: z.string().nullable().optional(),
+  target_amount: z.string(),
+  target_date: z.string(),
+  months: z.number(),
+  current_value: z.string(),
+  monthly_sip: z.string(),
+  probability_pct: z.string(),
+  p10: z.string(),
+  p50: z.string(),
+  p90: z.string(),
+  mean: z.string(),
+  deterministic_projected_value: z.string(),
+  paths: z.number(),
+  seed: z.number(),
+  assumptions: ProbabilityAssumptionsSchema,
+  note: z.string(),
+});
+export type GoalProbabilityResponse = z.infer<typeof GoalProbabilityResponseSchema>;
+
+export const BenchmarkNotTrackedErrorSchema = z.object({
+  code: z.literal("BENCHMARK_NOT_TRACKED"),
+  message: z.string(),
+  details: z.unknown().optional(),
+});
+
+export const BenchmarkNoHistoryErrorSchema = z.object({
+  code: z.literal("BENCHMARK_NO_HISTORY"),
+  message: z.string(),
+  details: z.unknown().optional(),
+});
+
+export const CostInputInvalidErrorSchema = z.object({
+  code: z.literal("COST_INPUT_INVALID"),
+  message: z.string(),
+  details: z.unknown().optional(),
+});
+
+export const ProbabilityInputInvalidErrorSchema = z.object({
+  code: z.literal("PROBABILITY_INPUT_INVALID"),
+  message: z.string(),
+  details: z.unknown().optional(),
+});
+
 
 
 

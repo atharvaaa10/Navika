@@ -1,0 +1,24 @@
+{
+  "portfolio_id": "11111111-1111-1111-1111-111111111111",
+  "years": 2,
+  "gross_return_pct": "10.00",
+  "total_portfolio_value": "100000.00",
+  "covered_value": "100000.00",
+  "weighted_avg_ter_pct": "1.00",
+  "total_annual_cost_inr": "1000.00",
+  "total_projected_drag_inr": "2190.00",
+  "funds": [
+    {
+      "scheme_code": 122639,
+      "fund_name": "Parag Parikh Flexi Cap Fund",
+      "asset_class": "equity",
+      "position_value": "100000.00",
+      "expense_ratio_pct": "1.00",
+      "annual_cost_inr": "1000.00",
+      "projected_drag_inr": "2190.00",
+      "has_ter": true
+    }
+  ],
+  "missing_ter_funds": [],
+  "note": "Expense ratios are user-entered estimates and are not read from fund documents."
+}

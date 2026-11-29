@@ -9,6 +9,7 @@ from app.api.v1.funds import router as funds_router
 from app.api.v1.goals import router as goals_router
 from app.api.v1.health import router as health_router
 from app.api.v1.imports import router as imports_router
+from app.api.v1.insights import router as insights_router
 from app.api.v1.nav import router as nav_router
 from app.api.v1.portfolios import router as portfolios_router
 from app.api.v1.rebalance import router as rebalance_router
@@ -32,6 +33,7 @@ v1_router.include_router(risk_router)
 v1_router.include_router(goals_router)
 v1_router.include_router(assistant_router)
 v1_router.include_router(documents_router)
+v1_router.include_router(insights_router)
 
 
 __all__ = ["v1_router"]

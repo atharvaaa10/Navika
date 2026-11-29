@@ -1,0 +1,7 @@
+{
+  "code": "BENCHMARK_NO_HISTORY",
+  "message": "Benchmark scheme 120716 has no NAV history yet. Please wait for backfill to finish.",
+  "details": {
+    "scheme_code": 120716
+  }
+}

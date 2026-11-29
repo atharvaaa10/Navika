@@ -36,6 +36,9 @@ import { InstallmentsDialog } from "@/components/sips/installments-dialog";
 import { ImportDialog } from "@/components/imports/import-dialog";
 import { ImportHistory } from "@/components/imports/import-history";
 import { RebalanceSection } from "@/components/rebalance/rebalance-section";
+import { BenchmarkCard } from "@/components/insights/benchmark-card";
+import { CostDragCard } from "@/components/insights/cost-drag-card";
+import { SipHealthCard } from "@/components/insights/sip-health-card";
 import { ValuationCards, formatXirrPercent, getXirrMessage } from "@/components/valuation/valuation-cards";
 import { ValueSeriesChart } from "@/components/valuation/value-series-chart";
 import { getPortfolioValuation } from "@/lib/valuation-api";
@@ -256,14 +259,21 @@ export default function PortfolioDetailPage({ params }: PageProps) {
     }
   }, [selectedFund, txnNav]);
 
+  const invalidatePortfolioLedgerQueries = React.useCallback(() => {
+    queryClient.invalidateQueries({ queryKey: ["portfolio", id] });
+    queryClient.invalidateQueries({ queryKey: ["holdings", id] });
+    queryClient.invalidateQueries({ queryKey: ["transactions", id] });
+    queryClient.invalidateQueries({ queryKey: ["portfolio-valuation", id] });
+    queryClient.invalidateQueries({ queryKey: ["cost-drag", id] });
+    queryClient.invalidateQueries({ queryKey: ["benchmark-comparison", id] });
+    queryClient.invalidateQueries({ queryKey: ["sip-health", id] });
+  }, [queryClient, id]);
+
   const addTxnMutation = useMutation({
     mutationFn: (payload: CreateTransactionPayload) =>
       portfoliosApi.createTransaction(id, payload),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["portfolio", id] });
-      queryClient.invalidateQueries({ queryKey: ["holdings", id] });
-      queryClient.invalidateQueries({ queryKey: ["transactions", id] });
-      queryClient.invalidateQueries({ queryKey: ["portfolio-valuation", id] });
+      invalidatePortfolioLedgerQueries();
       setIsAddTxnOpen(false);
       resetTxnForm();
     },
@@ -278,10 +288,7 @@ export default function PortfolioDetailPage({ params }: PageProps) {
       return portfoliosApi.updateTransaction(id, editingTxn.id, payload);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["portfolio", id] });
-      queryClient.invalidateQueries({ queryKey: ["holdings", id] });
-      queryClient.invalidateQueries({ queryKey: ["transactions", id] });
-      queryClient.invalidateQueries({ queryKey: ["portfolio-valuation", id] });
+      invalidatePortfolioLedgerQueries();
       setIsEditTxnOpen(false);
       setEditingTxn(null);
     },
@@ -302,10 +309,7 @@ export default function PortfolioDetailPage({ params }: PageProps) {
   const deleteTxnMutation = useMutation({
     mutationFn: (txnId: string) => portfoliosApi.deleteTransaction(id, txnId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["portfolio", id] });
-      queryClient.invalidateQueries({ queryKey: ["holdings", id] });
-      queryClient.invalidateQueries({ queryKey: ["transactions", id] });
-      queryClient.invalidateQueries({ queryKey: ["portfolio-valuation", id] });
+      invalidatePortfolioLedgerQueries();
     },
     onError: (err: any) => {
       const code = err?.response?.data?.error?.code;
@@ -951,6 +955,21 @@ export default function PortfolioDetailPage({ params }: PageProps) {
           )}
         </CardContent>
       </Card>
+
+      {/* Portfolio Insights (SIP Health, Benchmark Comparison, Cost Drag) */}
+      <section aria-labelledby="insights-heading" className="space-y-4">
+        <div>
+          <h2 id="insights-heading" className="text-xl font-bold tracking-tight">
+            Insights
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Deterministic SIP discipline, benchmark NAV replay, and user-entered expense ratio drag.
+          </p>
+        </div>
+        <SipHealthCard portfolioId={id} />
+        <BenchmarkCard portfolioId={id} />
+        <CostDragCard portfolioId={id} />
+      </section>
 
       {/* Transaction Ledger Table */}
       <Card>

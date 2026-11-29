@@ -8,6 +8,7 @@ from app.models.assistant import (
 from app.models.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
 from app.models.document import Document, DocumentChunk, DocumentUpload
 from app.models.fund import Fund
+from app.models.fund_cost import FundCostInput
 from app.models.goal import Goal, GoalPortfolio, GoalSip
 from app.models.import_batch import TransactionImport, TransactionImportRow
 from app.models.nav_history import NavHistory
@@ -28,6 +29,7 @@ __all__ = [
     "DocumentChunk",
     "DocumentUpload",
     "Fund",
+    "FundCostInput",
     "Goal",
     "GoalPortfolio",
     "GoalSip",

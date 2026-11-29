@@ -391,5 +391,6 @@ flowchart TD
 - **Phase 6**: Rebalancing, risk profiling & Monte Carlo goal simulation
 - **Phase 7**: Investor alerts & notifications
 - **Phase 8**: AI investment assistant & factsheet RAG (pgvector)
-- **Phase 9**: Evaluation harness & system verification
+- **Phase 9**: Evaluation harness & system verification (Built)
+- **Phase 10**: SIP health, benchmark comparison, user-entered cost drag & Monte Carlo goal probability (Built) — see [docs/insights.md](docs/insights.md)
 

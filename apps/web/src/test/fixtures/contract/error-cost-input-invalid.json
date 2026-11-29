@@ -1,0 +1,4 @@
+{
+  "code": "COST_INPUT_INVALID",
+  "message": "Expense ratio must be between 0.00% and 5.00% with at most 2 decimal places."
+}

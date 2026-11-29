@@ -333,6 +333,17 @@ All API responses must strictly follow the standard envelope:
 - **Fixed Clock & Offline Tests**: Evaluation seeding and deterministic suites run with fixed clock `2027-01-01` (`Asia/Kolkata`) and zero network or real LLM calls.
 - **Auditability**: Quantitative evaluation reports live under gitignored `apps/api/evals/results/`; reviewed regression snapshots are committed in `apps/api/evals/baseline.json` (`make eval-baseline`) and gated in CI via `make eval-ci`.
 
+## 20. Phase 10 Insights & Monte Carlo Conventions
+- **Full Spec**: [docs/insights.md](docs/insights.md).
+- **Rate Limits & Caching**: All 8 Phase 10 insights/cost/probability routes enforce `ANALYTICS_REQUESTS_PER_MIN` (`120/min`) per user (`429 RATE_LIMITED` + `Retry-After`) and return `Cache-Control: no-store`.
+- **User-Entered Cost Disclosure**: Fund TER inputs in `fund_cost_inputs` are strictly private user-entered estimates (`0.00%`–`5.00%`, max 2 decimals) and are never read from RAG documents.
+- **Monte Carlo Float Isolation**: Stdlib `random.Random` + `math.exp` are isolated inside `apps/api/app/services/monte_carlo.py`; `annual_vol_pct == 0` uses exact `Decimal` compounding matching `goal_projection.project`, and every output carries `"Illustrative assumptions, not a forecast."`.
+- **Error Codes**:
+  - `BENCHMARK_NOT_TRACKED` (HTTP 409): Requested benchmark fund has `is_tracked = False`.
+  - `BENCHMARK_NO_HISTORY` (HTTP 409): Tracked benchmark fund has no `nav_history` rows yet.
+  - `COST_INPUT_INVALID` (HTTP 422): Invalid TER value, precision, or cost drag horizon/return parameter.
+  - `PROBABILITY_INPUT_INVALID` (HTTP 422): Invalid Monte Carlo assumptions/mix combination, path/work-cap bounds, or input amount.
+
 
 
 

@@ -74,6 +74,15 @@ import {
   DocumentNotReadyErrorSchema,
   EmbeddingsNotConfiguredErrorSchema,
   EmbeddingModelChangedErrorSchema,
+  SipHealthResponseSchema,
+  BenchmarkComparisonResponseSchema,
+  FundCostListResponseSchema,
+  PortfolioCostDragResponseSchema,
+  GoalProbabilityResponseSchema,
+  BenchmarkNotTrackedErrorSchema,
+  BenchmarkNoHistoryErrorSchema,
+  CostInputInvalidErrorSchema,
+  ProbabilityInputInvalidErrorSchema,
   validateContract,
 } from "@/lib/schemas/contract";
 
@@ -160,6 +169,15 @@ import errorDocumentLimitReachedFixture from "./fixtures/contract/error-document
 import errorDocumentNotReadyFixture from "./fixtures/contract/error-document-not-ready.json";
 import errorEmbeddingsNotConfiguredFixture from "./fixtures/contract/error-embeddings-not-configured.json";
 import errorEmbeddingModelChangedFixture from "./fixtures/contract/error-embedding-model-changed.json";
+import sipHealthFixture from "./fixtures/contract/sip-health.json";
+import benchmarkComparisonFixture from "./fixtures/contract/benchmark-comparison.json";
+import fundCostsFixture from "./fixtures/contract/fund-costs.json";
+import costDragFixture from "./fixtures/contract/cost-drag.json";
+import goalProbabilityFixture from "./fixtures/contract/goal-probability.json";
+import errorBenchmarkNotTrackedFixture from "./fixtures/contract/error-benchmark-not-tracked.json";
+import errorBenchmarkNoHistoryFixture from "./fixtures/contract/error-benchmark-no-history.json";
+import errorCostInputInvalidFixture from "./fixtures/contract/error-cost-input-invalid.json";
+import errorProbabilityInputInvalidFixture from "./fixtures/contract/error-probability-input-invalid.json";
 
 
 
@@ -789,6 +807,66 @@ describe("Committed Contract Fixtures Validation", () => {
       EmbeddingModelChangedErrorSchema,
       errorEmbeddingModelChangedFixture,
       "error-embedding-model-changed.json",
+    );
+  });
+
+  it("validates Phase 10 insights and goal probability fixtures", () => {
+    const sipHealth = validateContract(
+      SipHealthResponseSchema,
+      sipHealthFixture,
+      "sip-health.json",
+    );
+    expect(sipHealth.summary.total_sips).toBe(1);
+    expect(sipHealth.what_if?.continuing_corpus).toBe("128093.28");
+
+    const bench = validateContract(
+      BenchmarkComparisonResponseSchema,
+      benchmarkComparisonFixture,
+      "benchmark-comparison.json",
+    );
+    expect(bench.benchmark_value).toBe("3750.00");
+
+    const costs = validateContract(
+      FundCostListResponseSchema,
+      fundCostsFixture,
+      "fund-costs.json",
+    );
+    expect(costs.items.length).toBe(1);
+
+    const drag = validateContract(
+      PortfolioCostDragResponseSchema,
+      costDragFixture,
+      "cost-drag.json",
+    );
+    expect(drag.total_projected_drag_inr).toBe("2190.00");
+
+    const prob = validateContract(
+      GoalProbabilityResponseSchema,
+      goalProbabilityFixture,
+      "goal-probability.json",
+    );
+    expect(prob.paths).toBe(1000);
+    expect(prob.assumptions.note).toContain("Illustrative");
+
+    validateContract(
+      BenchmarkNotTrackedErrorSchema,
+      errorBenchmarkNotTrackedFixture,
+      "error-benchmark-not-tracked.json",
+    );
+    validateContract(
+      BenchmarkNoHistoryErrorSchema,
+      errorBenchmarkNoHistoryFixture,
+      "error-benchmark-no-history.json",
+    );
+    validateContract(
+      CostInputInvalidErrorSchema,
+      errorCostInputInvalidFixture,
+      "error-cost-input-invalid.json",
+    );
+    validateContract(
+      ProbabilityInputInvalidErrorSchema,
+      errorProbabilityInputInvalidFixture,
+      "error-probability-input-invalid.json",
     );
   });
 });

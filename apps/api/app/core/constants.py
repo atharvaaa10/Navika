@@ -158,3 +158,28 @@ DOCUMENT_PURGE_BEAT_HOUR_IST: int = 4
 DOCUMENT_PURGE_BEAT_MINUTE_IST: int = 30
 DOCUMENT_PURGE_BEAT_HOUR_UTC: int = 23
 DOCUMENT_PURGE_BEAT_MINUTE_UTC: int = 0
+
+# Phase 10 Insights: SIP Health, Cost Drag & Monte Carlo
+SIP_PENDING_GRACE_DAYS: int = 7
+SIP_AT_RISK_PENDING_DAYS: int = 30
+COST_DRAG_MIN_TER_PCT: Decimal = Decimal("0.00")
+COST_DRAG_MAX_TER_PCT: Decimal = Decimal("5.00")
+COST_DRAG_DEFAULT_YEARS: int = 20
+COST_DRAG_MAX_YEARS: int = 40
+COST_DRAG_DEFAULT_RETURN_PCT: Decimal = Decimal("12.00")
+COST_DRAG_USER_ENTERED_NOTE: str = (
+    "Expense ratios are user-entered estimates and are not read from fund documents."
+)
+
+MC_PATHS: int = 5000
+MC_MAX_PATHS: int = 10000
+MC_MAX_MONTHS: int = 720
+MC_MAX_WORK_CELLS: int = 2_000_000
+MC_ASSET_CLASS_ASSUMPTIONS: dict[str, tuple[Decimal, Decimal]] = {
+    "equity": (Decimal("12.00"), Decimal("16.00")),
+    "debt": (Decimal("7.00"), Decimal("3.00")),
+    "gold": (Decimal("8.00"), Decimal("12.00")),
+    "hybrid": (Decimal("10.00"), Decimal("9.00")),
+    "other": (Decimal("8.00"), Decimal("10.00")),
+}
+MC_ILLUSTRATIVE_NOTE: str = "Illustrative assumptions, not a forecast."

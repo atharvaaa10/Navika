@@ -2,12 +2,30 @@
 
 import json
 import sys
+from datetime import date
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
+from uuid import UUID
 
 # Ensure apps/api is in sys.path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from app.core.constants import COST_DRAG_USER_ENTERED_NOTE
+from app.services.benchmark import (
+    BenchmarkNavPoint,
+    BenchmarkTxnInput,
+    compute_benchmark_comparison,
+)
+from app.services.cost_drag import CostDragPositionInput, compute_portfolio_cost_drag
+from app.services.monte_carlo import derive_default_assumptions, simulate_goal_probability
+from app.services.sip_health import (
+    SipHealthInput,
+    SipInstallmentHealthInput,
+    evaluate_portfolio_sip_health,
+    what_if_stop,
+)
+from app.services.xirr import XirrResult
 
 FIXTURE_DIR = (
     Path(__file__).resolve().parent.parent.parent / "web" / "src" / "test" / "fixtures" / "contract"
@@ -1462,6 +1480,293 @@ def generate_fixtures() -> dict[str, Any]:
         "message": "Configured embedding model differs from existing chunks. Run 'make reembed'.",
     }
 
+    # --- Phase 10: SIP Health, Benchmark Comparison, Cost Drag & Goal Probability ---
+    as_of_p10 = date(2026, 4, 15)
+    sip_summary_p10, sip_items_p10 = evaluate_portfolio_sip_health(
+        [
+            SipHealthInput(
+                sip_id=UUID("66666666-6666-6666-6666-666666666661"),
+                scheme_code=122639,
+                fund_name="Parag Parikh Flexi Cap Fund",
+                amount=Decimal("10000.00"),
+                day_of_month=5,
+                start_date=date(2026, 1, 5),
+                end_date=None,
+                step_up_percent=Decimal("0.00"),
+                pauses=[],
+                installments=[
+                    SipInstallmentHealthInput(
+                        due_date=date(2026, 1, 5),
+                        status="executed",
+                        executed_amount=Decimal("10000.00"),
+                        executed_units=Decimal("300.0000"),
+                    ),
+                    SipInstallmentHealthInput(
+                        due_date=date(2026, 2, 5),
+                        status="executed",
+                        executed_amount=Decimal("10000.00"),
+                        executed_units=Decimal("295.0000"),
+                    ),
+                    SipInstallmentHealthInput(
+                        due_date=date(2026, 3, 5),
+                        status="executed",
+                        executed_amount=Decimal("10000.00"),
+                        executed_units=Decimal("292.0000"),
+                    ),
+                    SipInstallmentHealthInput(
+                        due_date=date(2026, 4, 5),
+                        status="pending",
+                    ),
+                ],
+            )
+        ],
+        today_ist=as_of_p10,
+    )
+    what_if_p10 = what_if_stop(
+        monthly_amount=Decimal("10000.00"),
+        months_total=12,
+        stop_after_months=6,
+        annual_return_pct=Decimal("12.00"),
+    )
+    sip_health_data = {
+        "portfolio_id": portfolio_id,
+        "as_of": as_of_p10.isoformat(),
+        "summary": {
+            "total_sips": sip_summary_p10.total_sips,
+            "healthy_count": sip_summary_p10.healthy_count,
+            "attention_count": sip_summary_p10.attention_count,
+            "at_risk_count": sip_summary_p10.at_risk_count,
+            "expected_installments": sip_summary_p10.expected_installments,
+            "executed": sip_summary_p10.executed,
+            "skipped": sip_summary_p10.skipped,
+            "pending_delayed": sip_summary_p10.pending_delayed,
+            "missed": sip_summary_p10.missed,
+            "overall_adherence_pct": (
+                str(sip_summary_p10.overall_adherence_pct)
+                if sip_summary_p10.overall_adherence_pct is not None
+                else None
+            ),
+        },
+        "sips": [
+            {
+                "sip_id": str(it.sip_id),
+                "scheme_code": it.scheme_code,
+                "fund_name": it.fund_name,
+                "status": it.status,
+                "health_label": it.health_label,
+                "expected_installments": it.expected_installments,
+                "executed": it.executed,
+                "skipped": it.skipped,
+                "pending_delayed": it.pending_delayed,
+                "missed": it.missed,
+                "adherence_pct": str(it.adherence_pct) if it.adherence_pct is not None else None,
+                "current_streak": it.current_streak,
+                "total_invested": str(it.total_invested),
+                "units_acquired": str(it.units_acquired),
+                "next_due_date": it.next_due_date.isoformat() if it.next_due_date else None,
+            }
+            for it in sip_items_p10
+        ],
+        "what_if": {
+            "monthly_amount": str(what_if_p10.monthly_amount),
+            "months_total": what_if_p10.months_total,
+            "stop_after_months": what_if_p10.stop_after_months,
+            "annual_return_pct": str(what_if_p10.annual_return_pct),
+            "stopped_corpus": str(what_if_p10.stopped_corpus),
+            "continuing_corpus": str(what_if_p10.continuing_corpus),
+            "difference": str(what_if_p10.difference),
+        },
+    }
+
+    cmp_p10 = compute_benchmark_comparison(
+        txns=[
+            BenchmarkTxnInput(txn_date=date(2025, 1, 1), txn_type="buy", amount=Decimal("1000.00")),
+            BenchmarkTxnInput(txn_date=date(2025, 7, 1), txn_type="buy", amount=Decimal("1000.00")),
+        ],
+        benchmark_nav_points=[
+            BenchmarkNavPoint(nav_date=date(2025, 1, 1), nav=Decimal("10.00")),
+            BenchmarkNavPoint(nav_date=date(2025, 7, 1), nav=Decimal("20.00")),
+            BenchmarkNavPoint(nav_date=date(2026, 4, 15), nav=Decimal("25.00")),
+        ],
+        portfolio_value=Decimal("3600.00"),
+        portfolio_xirr=XirrResult(
+            rate="0.680000",
+            reason=None,
+            short_period=False,
+            ambiguous=False,
+            flows_count=3,
+            first_flow_date="2025-01-01",
+            last_flow_date="2026-04-15",
+            excluded_funds=0,
+        ),
+        terminal_date=as_of_p10,
+    )
+    benchmark_comparison_data = {
+        "portfolio_id": portfolio_id,
+        "benchmark": {
+            "scheme_code": 120716,
+            "name": "UTI Nifty 50 Index Fund - Direct Growth",
+            "amc": "UTI Mutual Fund",
+        },
+        "as_of": as_of_p10.isoformat(),
+        "benchmark_value": str(cmp_p10.benchmark_value),
+        "portfolio_value": str(cmp_p10.portfolio_value),
+        "difference": str(cmp_p10.difference),
+        "benchmark_xirr": {
+            "rate": cmp_p10.benchmark_xirr.rate,
+            "reason": cmp_p10.benchmark_xirr.reason,
+            "short_period": cmp_p10.benchmark_xirr.short_period,
+            "ambiguous": cmp_p10.benchmark_xirr.ambiguous,
+            "flows_count": cmp_p10.benchmark_xirr.flows_count,
+            "first_flow_date": cmp_p10.benchmark_xirr.first_flow_date,
+            "last_flow_date": cmp_p10.benchmark_xirr.last_flow_date,
+            "excluded_funds": cmp_p10.benchmark_xirr.excluded_funds,
+        },
+        "portfolio_xirr": {
+            "rate": cmp_p10.portfolio_xirr.rate,
+            "reason": cmp_p10.portfolio_xirr.reason,
+            "short_period": cmp_p10.portfolio_xirr.short_period,
+            "ambiguous": cmp_p10.portfolio_xirr.ambiguous,
+            "flows_count": cmp_p10.portfolio_xirr.flows_count,
+            "first_flow_date": cmp_p10.portfolio_xirr.first_flow_date,
+            "last_flow_date": cmp_p10.portfolio_xirr.last_flow_date,
+            "excluded_funds": cmp_p10.portfolio_xirr.excluded_funds,
+        },
+        "xirr_difference": cmp_p10.xirr_difference,
+        "benchmark_units": str(cmp_p10.benchmark_units.quantize(Decimal("0.0001"))),
+        "terminal_nav": str(cmp_p10.terminal_nav) if cmp_p10.terminal_nav is not None else None,
+        "terminal_nav_date": (
+            cmp_p10.terminal_nav_date.isoformat() if cmp_p10.terminal_nav_date else None
+        ),
+        "flags": {
+            "benchmark_insufficient_units": cmp_p10.flags.benchmark_insufficient_units,
+            "benchmark_history_starts_late": cmp_p10.flags.benchmark_history_starts_late,
+            "nav_gap_days": cmp_p10.flags.nav_gap_days,
+            "nav_gap_count": cmp_p10.flags.nav_gap_count,
+        },
+    }
+
+    fund_costs_data = {
+        "items": [
+            {
+                "scheme_code": 122639,
+                "fund_name": "Parag Parikh Flexi Cap Fund",
+                "asset_class": "equity",
+                "expense_ratio_pct": "0.63",
+                "updated_at": "2026-04-15T10:00:00Z",
+            }
+        ],
+        "note": COST_DRAG_USER_ENTERED_NOTE,
+    }
+
+    drag_p10 = compute_portfolio_cost_drag(
+        [
+            CostDragPositionInput(
+                scheme_code=122639,
+                fund_name="Parag Parikh Flexi Cap Fund",
+                asset_class="equity",
+                current_value=Decimal("100000.00"),
+                expense_ratio_pct=Decimal("1.00"),
+            )
+        ],
+        gross_return_pct=Decimal("10.00"),
+        years=2,
+    )
+    cost_drag_data = {
+        "portfolio_id": portfolio_id,
+        "years": drag_p10.years,
+        "gross_return_pct": str(drag_p10.gross_return_pct),
+        "total_portfolio_value": str(drag_p10.total_portfolio_value),
+        "covered_value": str(drag_p10.covered_value),
+        "weighted_avg_ter_pct": (
+            str(drag_p10.weighted_avg_ter_pct)
+            if drag_p10.weighted_avg_ter_pct is not None
+            else None
+        ),
+        "total_annual_cost_inr": str(drag_p10.total_annual_cost_inr),
+        "total_projected_drag_inr": str(drag_p10.total_projected_drag_inr),
+        "funds": [
+            {
+                "scheme_code": r.scheme_code,
+                "fund_name": r.fund_name,
+                "asset_class": r.asset_class,
+                "position_value": str(r.position_value),
+                "expense_ratio_pct": (
+                    str(r.expense_ratio_pct) if r.expense_ratio_pct is not None else None
+                ),
+                "annual_cost_inr": str(r.annual_cost_inr)
+                if r.annual_cost_inr is not None
+                else None,
+                "projected_drag_inr": (
+                    str(r.projected_drag_inr) if r.projected_drag_inr is not None else None
+                ),
+                "has_ter": r.has_ter,
+            }
+            for r in drag_p10.funds
+        ],
+        "missing_ter_funds": drag_p10.missing_ter_funds,
+        "note": COST_DRAG_USER_ENTERED_NOTE,
+    }
+
+    mc_assumptions_p10 = derive_default_assumptions({"equity": Decimal("100000.00")})
+    mc_p10 = simulate_goal_probability(
+        current_value=Decimal("100000.00"),
+        monthly_sip=Decimal("10000.00"),
+        target_amount=Decimal("250000.00"),
+        months=12,
+        assumptions=mc_assumptions_p10,
+        paths=1000,
+        seed=42,
+    )
+    goal_probability_data = {
+        "goal_id": "77777777-7777-7777-7777-777777777771",
+        "goal_name": "House Down Payment",
+        "target_amount": "250000.00",
+        "target_date": "2027-04-15",
+        "months": mc_p10.months,
+        "current_value": "100000.00",
+        "monthly_sip": "10000.00",
+        "probability_pct": str(mc_p10.probability_pct),
+        "p10": str(mc_p10.p10),
+        "p50": str(mc_p10.p50),
+        "p90": str(mc_p10.p90),
+        "mean": str(mc_p10.mean),
+        "deterministic_projected_value": str(mc_p10.deterministic_projected_value),
+        "paths": mc_p10.paths,
+        "seed": mc_p10.seed,
+        "assumptions": {
+            "annual_return_pct": str(mc_p10.assumptions.annual_return_pct),
+            "annual_vol_pct": str(mc_p10.assumptions.annual_vol_pct),
+            "source": mc_p10.assumptions.source,
+            "equity_pct": (
+                str(mc_p10.assumptions.equity_pct)
+                if mc_p10.assumptions.equity_pct is not None
+                else None
+            ),
+            "note": mc_p10.assumptions.note,
+        },
+        "note": mc_p10.assumptions.note,
+    }
+
+    error_benchmark_not_tracked = {
+        "code": "BENCHMARK_NOT_TRACKED",
+        "message": "Benchmark scheme 120716 is not tracked yet. Track the fund first to populate NAV history.",
+        "details": {"scheme_code": 120716},
+    }
+    error_benchmark_no_history = {
+        "code": "BENCHMARK_NO_HISTORY",
+        "message": "Benchmark scheme 120716 has no NAV history yet. Please wait for backfill to finish.",
+        "details": {"scheme_code": 120716},
+    }
+    error_cost_input_invalid = {
+        "code": "COST_INPUT_INVALID",
+        "message": "Expense ratio must be between 0.00% and 5.00% with at most 2 decimal places.",
+    }
+    error_probability_input_invalid = {
+        "code": "PROBABILITY_INPUT_INVALID",
+        "message": "Cannot specify both assumptions and mix overrides at the same time.",
+    }
+
     fixtures = {
         "targets.json": targets_data,
         "portfolio-detail.json": portfolio_detail_data,
@@ -1546,6 +1851,15 @@ def generate_fixtures() -> dict[str, Any]:
         "error-document-not-ready.json": error_document_not_ready,
         "error-embeddings-not-configured.json": error_embeddings_not_configured,
         "error-embedding-model-changed.json": error_embedding_model_changed,
+        "sip-health.json": sip_health_data,
+        "benchmark-comparison.json": benchmark_comparison_data,
+        "fund-costs.json": fund_costs_data,
+        "cost-drag.json": cost_drag_data,
+        "goal-probability.json": goal_probability_data,
+        "error-benchmark-not-tracked.json": error_benchmark_not_tracked,
+        "error-benchmark-no-history.json": error_benchmark_no_history,
+        "error-cost-input-invalid.json": error_cost_input_invalid,
+        "error-probability-input-invalid.json": error_probability_input_invalid,
     }
 
     for filename, content in fixtures.items():

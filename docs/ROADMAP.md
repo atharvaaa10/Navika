@@ -102,7 +102,7 @@ Key flows:
 | 7 | AI: tool-calling assistant | Built; owner to run verify-phase7 |
 | 8 | AI: RAG over factsheets with citations | Built |
 | 9 | AI: evaluation harness | Built |
-| 10 | SIP health, benchmark comparison, overlap and cost drag, Monte Carlo goals | Planned |
+| 10 | SIP health, benchmark comparison, cost drag, Monte Carlo goals | Built |
 | 11 | Alerts | Planned |
 | 12 | CAS PDF import | Planned |
 | 13 | Capital gains and tax | Planned (riskiest, may be cut) |

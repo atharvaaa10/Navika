@@ -48,7 +48,7 @@ class SipRepository:
             select(Sip)
             .where(Sip.portfolio_id == portfolio_id)
             .order_by(Sip.created_at.desc())
-            .options(selectinload(Sip.pauses))
+            .options(selectinload(Sip.pauses), selectinload(Sip.fund))
         )
         res = await session.execute(stmt)
         return list(res.scalars().all())
@@ -234,6 +234,28 @@ class SipRepository:
             }
 
         return stats_map
+
+    @staticmethod
+    async def list_installments_for_sips(
+        session: AsyncSession,
+        sip_ids: list[UUID],
+    ) -> dict[UUID, list[tuple[SipInstallment, Transaction | None]]]:
+        """Batch fetch installments and linked transactions for all given SIPs in one query."""
+        if not sip_ids:
+            return {}
+        stmt = (
+            select(SipInstallment, Transaction)
+            .outerjoin(Transaction, Transaction.sip_installment_id == SipInstallment.id)
+            .where(SipInstallment.sip_id.in_(sip_ids))
+            .order_by(SipInstallment.sip_id.asc(), SipInstallment.due_date.asc())
+        )
+        res = await session.execute(stmt)
+        grouped: dict[UUID, list[tuple[SipInstallment, Transaction | None]]] = {
+            sid: [] for sid in sip_ids
+        }
+        for inst, txn in res.all():
+            grouped.setdefault(inst.sip_id, []).append((inst, txn))
+        return grouped
 
     @staticmethod
     async def get_pending_installments_for_execution(

@@ -1,8 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { AlertTriangle, Calendar, CheckCircle2, Clock, Edit2, Layers, Repeat, Trash2 } from "lucide-react";
+import { AlertTriangle, Calendar, CheckCircle2, Clock, Edit2, Layers, Repeat, Sparkles, Trash2 } from "lucide-react";
 
+import { GoalProbabilityPanel } from "@/components/goals/goal-probability-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,6 +17,7 @@ interface GoalCardProps {
 }
 
 export function GoalCard({ goal, onEdit, onDelete }: GoalCardProps) {
+  const [showProbability, setShowProbability] = React.useState(false);
   const getStatusBadge = (status: string) => {
     switch (status) {
       case "achieved":
@@ -152,20 +154,37 @@ export function GoalCard({ goal, onEdit, onDelete }: GoalCardProps) {
             </Badge>
           )}
         </div>
+
+        {showProbability && goal.id && <GoalProbabilityPanel goalId={goal.id} />}
       </CardContent>
 
-      <CardFooter className="pt-2 border-t flex justify-end gap-2">
-        <Button variant="ghost" size="sm" onClick={() => onEdit(goal)}>
-          <Edit2 className="h-4 w-4 mr-1" /> Edit
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => goal.id && onDelete(goal.id)}
-          className="text-destructive hover:text-destructive"
-        >
-          <Trash2 className="h-4 w-4 mr-1" /> Delete
-        </Button>
+      <CardFooter className="pt-2 border-t flex justify-between gap-2">
+        {goal.id ? (
+          <Button
+            type="button"
+            variant={showProbability ? "secondary" : "outline"}
+            size="sm"
+            onClick={() => setShowProbability((prev) => !prev)}
+          >
+            <Sparkles className="h-3.5 w-3.5 mr-1" />
+            {showProbability ? "Hide Probability" : "Probability"}
+          </Button>
+        ) : (
+          <span />
+        )}
+        <div className="flex items-center gap-2">
+          <Button variant="ghost" size="sm" onClick={() => onEdit(goal)}>
+            <Edit2 className="h-4 w-4 mr-1" /> Edit
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => goal.id && onDelete(goal.id)}
+            className="text-destructive hover:text-destructive"
+          >
+            <Trash2 className="h-4 w-4 mr-1" /> Delete
+          </Button>
+        </div>
       </CardFooter>
     </Card>
   );

@@ -41,7 +41,7 @@ This catalog indexes all pure, deterministic calculation engines across FolioPil
 
 ## 7. AI Assistant Engine & Read-Only Tool Catalog (`apps/api/app/ai/tools/`)
 
-All 16 Phase 7 & Phase 8 AI tools strictly delegate to pure engines and read-only user-scoped repositories.
+All 20 Phase 7, Phase 8, and Phase 10 AI tools strictly delegate to pure engines and read-only user-scoped repositories.
 - `list_portfolios`: Delegates to `PortfolioRepository.list_by_user`.
 - `get_portfolio_detail`: Delegates to `PortfolioRepository.get_for_user`.
 - `get_portfolio_holdings`: Delegates to `TransactionsRepository.get_portfolio_holdings`.
@@ -58,6 +58,10 @@ All 16 Phase 7 & Phase 8 AI tools strictly delegate to pure engines and read-onl
 - `get_fund_detail`: Delegates to `FundsRepository.get_by_scheme_code`.
 - `search_documents`: Delegates to `RetrievalService.search` (hybrid Postgres `simple` FTS + `pgvector` cosine + RRF + relevance gate, returning `[n]` untrusted snippets).
 - `list_documents`: Delegates to `DocumentRepository.list_by_user` (metadata only, no chunk text).
+- `get_sip_health`: Delegates to `InsightsService.get_sip_health` (SIP adherence, streak, delayed installments, and stop-contributing what-if).
+- `compare_benchmark`: Delegates to `InsightsService.get_benchmark_comparison` (replays portfolio cash flows against benchmark fund NAV history).
+- `get_cost_drag`: Delegates to `InsightsService.get_portfolio_cost_drag` (computes compounding fee drag using user-entered TER estimates).
+- `get_goal_probability`: Delegates to `InsightsService.compute_goal_probability` (Monte Carlo wealth percentile & success probability simulation).
 
 ## 8. Document Processing & Retrieval Engines (Phase 8)
 
@@ -66,4 +70,12 @@ All 16 Phase 7 & Phase 8 AI tools strictly delegate to pure engines and read-onl
 - `search_query.py`: Pure stopword-filtered keyword tokenization and injection-safe `simple` `tsquery` builder.
 - `retrieval_rank.py`: Pure Reciprocal Rank Fusion (`fuse_rrf`), `compute_keyword_overlap`, and `apply_relevance_gate`.
 - `citations.py`: Pure post-loop `[n]` citation parser detecting `INVALID_MARKER` and `NO_CITATIONS`.
+
+## 9. Phase 10 Insights & Monte Carlo Engines (`docs/insights.md`)
+
+- `sip_health.py`: Pure SIP adherence, delayed/skipped classification, streak calculation, and start-of-month `what_if_stop` projection.
+- `benchmark.py`: Pure cash-flow replay against historical benchmark NAV points with `bisect_left` gap tracking and sell clamping.
+- `cost_drag.py`: Pure compounding TER fee drag (`localcontext(prec=50)`) over `[1, 40]` years with `missing_ter_funds` reporting.
+- `monte_carlo.py`: Pure `random.Random` Monte Carlo simulation with weighted/mix/override assumptions, work cap `paths * months <= 2,000,000`, and exact `Decimal` match when `annual_vol_pct == 0`.
+
 

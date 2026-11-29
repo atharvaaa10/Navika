@@ -630,6 +630,52 @@ class EmbeddingModelChangedError(ConflictError):
         super().__init__(message=message, code="EMBEDDING_MODEL_CHANGED", details=details)
 
 
+class BenchmarkNotTrackedError(ConflictError):
+    """Benchmark fund is not tracked for NAV history (HTTP 409)."""
+
+    def __init__(
+        self,
+        message: str = "Benchmark fund is not tracked. Track this fund to backfill NAV history first.",
+        details: Any = None,
+    ) -> None:
+        super().__init__(message=message, code="BENCHMARK_NOT_TRACKED", details=details)
+
+
+class BenchmarkNoHistoryError(ConflictError):
+    """Benchmark fund has no NAV history rows covering the requested range (HTTP 409)."""
+
+    def __init__(
+        self,
+        message: str = "Benchmark fund has no NAV history available in range.",
+        details: Any = None,
+    ) -> None:
+        super().__init__(message=message, code="BENCHMARK_NO_HISTORY", details=details)
+
+
+class CostInputInvalidError(ValidationError):
+    """Invalid user expense ratio or cost drag input (HTTP 422)."""
+
+    def __init__(
+        self,
+        message: str = "Invalid cost input",
+        details: Any = None,
+    ) -> None:
+        super().__init__(message=message, details=details)
+        self.code = "COST_INPUT_INVALID"
+
+
+class ProbabilityInputInvalidError(ValidationError):
+    """Invalid Monte Carlo probability simulation parameter (HTTP 422)."""
+
+    def __init__(
+        self,
+        message: str = "Invalid goal probability input",
+        details: Any = None,
+    ) -> None:
+        super().__init__(message=message, details=details)
+        self.code = "PROBABILITY_INPUT_INVALID"
+
+
 def register_error_handlers(app: FastAPI) -> None:
     """Register custom exception handlers on the FastAPI application."""
 
