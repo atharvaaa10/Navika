@@ -1,0 +1,31 @@
+# Caddy reverse proxy configuration for FolioPilot production.
+# In production: set DOMAIN=your.domain.com and leave CADDY_TLS_DIRECTIVE empty for automatic Let's Encrypt HTTPS.
+# In local prod-test: set DOMAIN=":443" and CADDY_TLS_DIRECTIVE="tls internal".
+
+{$DOMAIN} {
+	{$CADDY_TLS_DIRECTIVE:}
+
+	encode gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "DENY"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+
+	# Match FastAPI DOCUMENT_MAX_BYTES (10 MiB + multipart boundary headroom)
+	request_body {
+		max_size 11MB
+	}
+
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}

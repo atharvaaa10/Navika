@@ -1,0 +1,256 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "${LOG_MAX_SIZE:-10m}"
+    max-file: "${LOG_MAX_FILE:-5}"
+
+x-api-env: &api-env
+  APP_NAME: "${APP_NAME:-FolioPilot}"
+  ENVIRONMENT: "${ENVIRONMENT:-production}"
+  DATABASE_URL: "${DATABASE_URL:-postgresql+asyncpg://${POSTGRES_USER:-foliopilot}:${POSTGRES_PASSWORD:-foliopilot}@db:5432/${POSTGRES_DB:-foliopilot}}"
+  REDIS_URL: "${REDIS_URL:-redis://:${REDIS_PASSWORD:?REDIS_PASSWORD must be set}@redis:6379/0}"
+  CORS_ORIGINS: "${CORS_ORIGINS:-https://${DOMAIN}}"
+  TRUST_PROXY_HEADERS: "${TRUST_PROXY_HEADERS:-true}"
+  JWT_SECRET: "${JWT_SECRET:?JWT_SECRET must be set}"
+  JWT_ALGORITHM: "${JWT_ALGORITHM:-HS256}"
+  ACCESS_TOKEN_TTL_MINUTES: "${ACCESS_TOKEN_TTL_MINUTES:-15}"
+  REFRESH_TOKEN_TTL_DAYS: "${REFRESH_TOKEN_TTL_DAYS:-7}"
+  REFRESH_GRACE_SECONDS: "${REFRESH_GRACE_SECONDS:-10}"
+  REFRESH_COOKIE_NAME: "${REFRESH_COOKIE_NAME:-fp_refresh}"
+  LOG_LEVEL: "${LOG_LEVEL:-INFO}"
+  WEBHOOK_SIGNING_KEY: "${WEBHOOK_SIGNING_KEY:?WEBHOOK_SIGNING_KEY must be set}"
+  EMAIL_PROVIDER: "${EMAIL_PROVIDER:-none}"
+  SMTP_HOST: "${SMTP_HOST:-}"
+  SMTP_PORT: "${SMTP_PORT:-587}"
+  SMTP_USERNAME: "${SMTP_USERNAME:-}"
+  SMTP_PASSWORD: "${SMTP_PASSWORD:-}"
+  SMTP_USE_TLS: "${SMTP_USE_TLS:-true}"
+  EMAIL_FROM: "${EMAIL_FROM:-}"
+  LLM_PROVIDER: "${LLM_PROVIDER:-}"
+  LLM_BASE_URL: "${LLM_BASE_URL:-}"
+  LLM_API_KEY: "${LLM_API_KEY:-}"
+  LLM_MODEL: "${LLM_MODEL:-}"
+  LLM_PRICE_INPUT_PER_MTOK: "${LLM_PRICE_INPUT_PER_MTOK:-}"
+  LLM_PRICE_OUTPUT_PER_MTOK: "${LLM_PRICE_OUTPUT_PER_MTOK:-}"
+  ASSISTANT_LOG_CONTENT: "${ASSISTANT_LOG_CONTENT:-false}"
+  EMBEDDING_PROVIDER: "${EMBEDDING_PROVIDER:-none}"
+  EMBEDDING_BASE_URL: "${EMBEDDING_BASE_URL:-}"
+  EMBEDDING_API_KEY: "${EMBEDDING_API_KEY:-}"
+  EMBEDDING_MODEL: "${EMBEDDING_MODEL:-}"
+  EMBEDDING_DIMENSIONS: "${EMBEDDING_DIMENSIONS:-}"
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    logging: *default-logging
+    mem_limit: "${MEM_LIMIT_DB:-1024m}"
+    environment:
+      POSTGRES_USER: "${POSTGRES_USER:?POSTGRES_USER must be set}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}"
+      POSTGRES_DB: "${POSTGRES_DB:?POSTGRES_DB must be set}"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    logging: *default-logging
+    mem_limit: "${MEM_LIMIT_REDIS:-256m}"
+    read_only: true
+    tmpfs:
+      - /tmp
+    environment:
+      REDIS_PASSWORD: "${REDIS_PASSWORD:?REDIS_PASSWORD must be set}"
+    command:
+      - sh
+      - -c
+      - exec redis-server --appendonly yes --requirepass "$$REDIS_PASSWORD"
+    volumes:
+      - redis_data:/data
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$REDIS_PASSWORD redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  api:
+    image: "${IMAGE_PREFIX:?IMAGE_PREFIX must be set}/api:${TAG:-latest}"
+    restart: unless-stopped
+    logging: *default-logging
+    mem_limit: "${MEM_LIMIT_API:-768m}"
+    read_only: true
+    tmpfs:
+      - /tmp
+    environment: *api-env
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - internal
+      - edge
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3)",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  worker:
+    image: "${IMAGE_PREFIX:?IMAGE_PREFIX must be set}/api:${TAG:-latest}"
+    restart: unless-stopped
+    logging: *default-logging
+    mem_limit: "${MEM_LIMIT_WORKER:-768m}"
+    read_only: true
+    tmpfs:
+      - /tmp
+    environment: *api-env
+    command: ["celery", "-A", "app.workers.celery_app", "worker", "--loglevel=info", "--concurrency=2"]
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - internal
+      - edge
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "celery -A app.workers.celery_app inspect ping -d celery@$$HOSTNAME --timeout=5 | grep -q pong",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 25s
+
+  beat:
+    image: "${IMAGE_PREFIX:?IMAGE_PREFIX must be set}/api:${TAG:-latest}"
+    restart: unless-stopped
+    logging: *default-logging
+    mem_limit: "${MEM_LIMIT_BEAT:-256m}"
+    read_only: true
+    tmpfs:
+      - /tmp
+    environment: *api-env
+    command:
+      - celery
+      - -A
+      - app.workers.celery_app
+      - beat
+      - --loglevel=info
+      - --schedule
+      - /tmp/celerybeat-schedule
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - internal
+      - edge
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import pathlib,sys; sys.exit(0 if any('beat' in (p/'cmdline').read_bytes().decode(errors='ignore') for p in pathlib.Path('/proc').iterdir() if p.name.isdigit()) else 1)",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  web:
+    image: "${IMAGE_PREFIX:?IMAGE_PREFIX must be set}/web:${TAG:-latest}"
+    restart: unless-stopped
+    logging: *default-logging
+    mem_limit: "${MEM_LIMIT_WEB:-512m}"
+    read_only: true
+    tmpfs:
+      - /tmp
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: "0.0.0.0"
+      NEXT_PUBLIC_API_URL: "${NEXT_PUBLIC_API_URL:-https://${DOMAIN}}"
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - edge
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    logging: *default-logging
+    mem_limit: "${MEM_LIMIT_CADDY:-128m}"
+    read_only: true
+    tmpfs:
+      - /tmp
+    ports:
+      - "${CADDY_HTTP_PORT:-80}:80"
+      - "${CADDY_HTTPS_PORT:-443}:${CADDY_HTTPS_PORT:-443}"
+    environment:
+      DOMAIN: "${DOMAIN:?DOMAIN must be set}"
+      CADDY_TLS_DIRECTIVE: "${CADDY_TLS_DIRECTIVE:-}"
+    volumes:
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+    networks:
+      - edge
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:2019/config/ >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+networks:
+  internal:
+    internal: true
+  edge:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  redis_data:
+  caddy_data:
+  caddy_config:

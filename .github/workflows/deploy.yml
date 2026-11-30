@@ -1,0 +1,101 @@
+name: Deploy Production
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Docker image tag in GHCR to deploy (e.g. git SHA or v0.1.0)"
+        required: true
+        type: string
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to Production VM
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Validate image_tag format
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG_INPUT="${{ inputs.image_tag }}"
+          if [[ ! "$TAG_INPUT" =~ ^[a-zA-Z0-9._-]+$ ]]; then
+            echo "Invalid image_tag characters." >&2
+            exit 1
+          fi
+
+      - name: Load SSH private key
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.DEPLOY_SSH_KEY }}
+
+      - name: Prepare known_hosts
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Run remote backup, pull, migrate, restart, and health check
+        shell: bash
+        env:
+          IMAGE_TAG: ${{ inputs.image_tag }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_DIR: ${{ vars.DEPLOY_DIR || '/opt/foliopilot' }}
+        run: |
+          set -euo pipefail
+          ssh -o StrictHostKeyChecking=yes -o BatchMode=yes "${DEPLOY_USER}@${DEPLOY_HOST}" bash -s -- "$DEPLOY_DIR" "$IMAGE_TAG" <<'REMOTE_EOF'
+          set -euo pipefail
+          DEPLOY_DIR="$1"
+          IMAGE_TAG="$2"
+
+          cd "$DEPLOY_DIR"
+
+          if [ ! -f .env ] || [ ! -f docker-compose.prod.yml ]; then
+            echo "Missing .env or docker-compose.prod.yml in ${DEPLOY_DIR}" >&2
+            exit 1
+          fi
+
+          DOMAIN=$(grep -E '^DOMAIN=' .env | head -n1 | cut -d'=' -f2-)
+          if [ -z "$DOMAIN" ]; then
+            echo "DOMAIN missing in .env" >&2
+            exit 1
+          fi
+
+          echo "[deploy] Running pre-deploy PostgreSQL backup..."
+          ./scripts/backup.sh
+
+          export TAG="$IMAGE_TAG"
+          echo "[deploy] Pulling production images for tag ${TAG}..."
+          docker compose -f docker-compose.prod.yml --env-file .env pull
+
+          echo "[deploy] Applying database migrations..."
+          docker compose -f docker-compose.prod.yml --env-file .env run --rm api alembic upgrade head
+
+          echo "[deploy] Starting updated production services..."
+          docker compose -f docker-compose.prod.yml --env-file .env up -d
+
+          echo "[deploy] Waiting for readiness check on https://${DOMAIN}/api/v1/health/ready..."
+          READY=false
+          for i in $(seq 1 30); do
+            if curl -fsS "https://${DOMAIN}/api/v1/health/ready" | grep -q '"ready"'; then
+              READY=true
+              break
+            fi
+            sleep 5
+          done
+
+          if [ "$READY" != "true" ]; then
+            echo "[deploy] ERROR: Readiness endpoint failed to pass within 150s." >&2
+            exit 1
+          fi
+
+          echo "[deploy] Deployment succeeded for tag ${TAG}."
+          REMOTE_EOF

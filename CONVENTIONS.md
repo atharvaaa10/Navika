@@ -354,6 +354,13 @@ All API responses must strictly follow the standard envelope:
   - `CHANNEL_NOT_FOUND` (HTTP 404), `CHANNEL_LIMIT_REACHED` (HTTP 409), `WEBHOOK_URL_INVALID` (HTTP 422), `EMAIL_NOT_CONFIGURED` (HTTP 503)
   - `NOTIFICATION_NOT_FOUND` (HTTP 404)
 
+## 22. Phase 14 Production Readiness & Deployment Conventions
+- **Full Spec**: [docs/deploy.md](docs/deploy.md).
+- **Hardened Non-Root Images**: Both production Docker targets run non-root (`foliopilot` uid `10001` for API/worker/beat, `node` with Next.js `output: "standalone"` for Web), strip dev/test dependencies (`uv sync --frozen --no-dev --no-install-project`, standalone `.next/standalone`), omit tests/scripts/`.env*`, and expose `HEALTHCHECK`. `NEXT_PUBLIC_API_URL` is baked into web client bundles at build time.
+- **Reverse Proxy & Network Isolation**: Caddy (`deploy/caddy/Caddyfile`) is the only service publishing host ports (`80`/`443`), providing automatic HTTPS, security headers, gzip compression, and same-origin routing (`/api/*` -> `api`, `/*` -> `web`) with `TRUST_PROXY_HEADERS=true`. `db` (`pgvector`) and `redis` (`--requirepass`, `--appendonly yes`) sit on the `internal: true` Compose network with no host ports.
+- **Fail-Fast Config Gate**: `python -m app.cli check-config` (`make prod-check`) runs on API startup when `ENVIRONMENT=production` and prints only setting names and failure messages — never secret values.
+- **Backups & Verification**: `scripts/backup.sh` creates custom-format dumps (`BACKUP_KEEP_DAYS=14`, optional S3 copy); `scripts/restore.sh` restores into a new database by default and refuses live overwrites without `--confirm-overwrite`. `make prod-test` and `make backup-restore-test` run exclusively under `-p foliopilot-prodtest` without touching dev volumes or ports.
+
 
 
 

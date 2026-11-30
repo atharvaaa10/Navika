@@ -20,15 +20,12 @@ from app.services.doc_pdf import validate_pdf_bytes
 from app.services.fund_classification import classify_fund
 from app.services.ingest_service import IngestService
 from app.services.nav_backfill import backfill_fund_nav_history
-from app.workers.tasks import (
-    _build_embedder_from_settings,
-    execute_due_sip_installments,
-    sync_amfi_nav,
-)
 
 
 def run_sync_nav() -> None:
     """Trigger manual AMFI NAV sync and print summary results."""
+    from app.workers.tasks import sync_amfi_nav
+
     print("Initiating manual AMFI NAV sync...")
     result = sync_amfi_nav()
     print("AMFI NAV sync completed with summary:")
@@ -152,6 +149,8 @@ def run_reclassify() -> None:
 
 def run_sips() -> None:
     """Trigger manual execution of due SIP installments and print summary results."""
+    from app.workers.tasks import execute_due_sip_installments
+
     print("Initiating manual SIP installments execution...")
     result = execute_due_sip_installments()
     print("SIP installments execution completed with summary:")
@@ -160,6 +159,8 @@ def run_sips() -> None:
 
 
 async def _async_embed_pending() -> None:
+    from app.workers.tasks import _build_embedder_from_settings
+
     settings = get_settings()
     embedder = _build_embedder_from_settings(settings)
     if embedder is None:
@@ -181,6 +182,8 @@ def run_embed_pending() -> None:
 
 
 async def _async_reembed() -> None:
+    from app.workers.tasks import _build_embedder_from_settings
+
     settings = get_settings()
     embedder = _build_embedder_from_settings(settings)
     if embedder is None:
@@ -269,6 +272,8 @@ async def _async_seed_demo_docs(email: str) -> None:
                 )
         await session.flush()
 
+        from app.workers.tasks import _build_embedder_from_settings
+
         embedder = _build_embedder_from_settings(settings)
         seeded = 0
         for fname, title, doc_type, scheme_code, as_of_date in specs:
@@ -320,12 +325,37 @@ def run_seed_demo_docs(email: str) -> None:
     asyncio.run(_async_seed_demo_docs(email))
 
 
+def run_check_config() -> None:
+    """Validate production configuration settings and print only field names and issues."""
+    from pydantic import ValidationError
+
+    from app.services.config_check import check_production_config
+
+    try:
+        settings = get_settings()
+    except ValidationError as exc:
+        print("check-config FAILED (Settings validation error):")
+        for err in exc.errors():
+            loc = ".".join(str(p) for p in err.get("loc", [])) or "settings"
+            print(f"  - {loc}: {err.get('msg', 'invalid configuration')}")
+        sys.exit(1)
+
+    issues = check_production_config(settings)
+    if issues:
+        print(f"check-config FAILED ({len(issues)} issue(s)):")
+        for issue in issues:
+            print(f"  - {issue.name}: {issue.message}")
+        sys.exit(1)
+
+    print("check-config PASSED: all production configuration checks satisfied.")
+
+
 def main() -> None:
     if len(sys.argv) < 2:
         print(
             "Usage: python -m app.cli "
             "[sync-nav | backfill-nav <scheme_code> | reclassify | run-sips | "
-            "embed-pending | reembed | seed-demo-docs <email>]"
+            "embed-pending | reembed | seed-demo-docs <email> | check-config]"
         )
         sys.exit(1)
 
@@ -353,11 +383,13 @@ def main() -> None:
             print("Error: Missing EMAIL argument. Usage: python -m app.cli seed-demo-docs <email>")
             sys.exit(1)
         run_seed_demo_docs(sys.argv[2])
+    elif cmd == "check-config":
+        run_check_config()
     else:
         print(
             f"Unknown command '{cmd}'. "
             "Available commands: sync-nav, backfill-nav, reclassify, run-sips, "
-            "embed-pending, reembed, seed-demo-docs"
+            "embed-pending, reembed, seed-demo-docs, check-config"
         )
         sys.exit(1)
 

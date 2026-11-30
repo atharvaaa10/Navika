@@ -1,10 +1,10 @@
 import json
 from decimal import Decimal
 from functools import lru_cache
-from typing import Self
+from typing import Annotated, Self
 
 from pydantic import field_validator, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 DEV_DEFAULT_JWT_SECRET = "dev-insecure-secret-key-change-in-production-min-32-chars"
 DEV_DEFAULT_WEBHOOK_SIGNING_KEY = "dev-webhook-signing-key-change-in-production-min-32-chars"
@@ -27,7 +27,7 @@ class Settings(BaseSettings):
         "postgresql+asyncpg://foliopilot:foliopilot@localhost:5432/foliopilot_test"
     )
     TEST_REDIS_URL: str = "redis://localhost:6379/1"
-    CORS_ORIGINS: list[str] = ["http://localhost:3000"]
+    CORS_ORIGINS: Annotated[list[str], NoDecode] = ["http://localhost:3000"]
     JWT_SECRET: str = DEV_DEFAULT_JWT_SECRET
     JWT_ALGORITHM: str = "HS256"
     LOG_LEVEL: str = "INFO"

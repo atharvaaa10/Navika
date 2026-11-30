@@ -11,4 +11,8 @@ htmlcov
 .git
 .env
 .env.*
-
+!.env.example
+evals/results
+uploads
+*.sqlite
+*.db

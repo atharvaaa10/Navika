@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
     branches: [main]
 
@@ -44,6 +45,7 @@ jobs:
       TEST_REDIS_URL: redis://localhost:6379/1
       EVAL_REDIS_URL: redis://localhost:6379/2
       JWT_SECRET: test-ci-secret-key-at-least-thirty-two-chars
+      WEBHOOK_SIGNING_KEY: test-ci-webhook-signing-key-at-least-32-chars
       JWT_ALGORITHM: HS256
       CORS_ORIGINS: '["http://localhost:3000"]'
       LOG_LEVEL: INFO
@@ -93,6 +95,21 @@ jobs:
           EVAL_GIT_SHA: ${{ github.sha }}
         run: uv run python -m app.evals ci
 
+      - name: Advisory Python dependency audit (non-blocking)
+        working-directory: apps/api
+        continue-on-error: true
+        run: |
+          uv export --frozen --no-dev --no-hashes -o pip-requirements.txt
+          uvx pip-audit -r pip-requirements.txt --format json -o pip-audit.json
+
+      - name: Upload Python dependency audit artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pip-audit-report
+          path: apps/api/pip-audit.json
+          if-no-files-found: ignore
+
   web:
     name: Web (Frontend)
     runs-on: ubuntu-latest
@@ -130,3 +147,80 @@ jobs:
           NEXT_PUBLIC_API_URL: http://localhost:8000
         run: npm run build
 
+      - name: Advisory Node dependency audit (non-blocking)
+        working-directory: apps/web
+        continue-on-error: true
+        run: npm audit --omit=dev --json > npm-audit.json
+
+      - name: Upload Node dependency audit artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-audit-report
+          path: apps/web/npm-audit.json
+          if-no-files-found: ignore
+
+  build:
+    name: Build & Push Production Images
+    needs: [api, web]
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata for API image
+        id: meta-api
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/foliopilot/api
+          tags: |
+            type=sha,prefix=
+            type=ref,event=tag
+
+      - name: Build and push API production image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./apps/api
+          target: production
+          push: true
+          tags: ${{ steps.meta-api.outputs.tags }}
+          labels: ${{ steps.meta-api.outputs.labels }}
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+
+      - name: Extract Docker metadata for Web image
+        id: meta-web
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/foliopilot/web
+          tags: |
+            type=sha,prefix=
+            type=ref,event=tag
+
+      - name: Build and push Web production image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./apps/web
+          target: production
+          push: true
+          tags: ${{ steps.meta-web.outputs.tags }}
+          labels: ${{ steps.meta-web.outputs.labels }}
+          build-args: |
+            NEXT_PUBLIC_API_URL=${{ vars.NEXT_PUBLIC_API_URL || 'https://foliopilot.example.com' }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web

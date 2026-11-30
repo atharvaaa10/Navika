@@ -394,4 +394,11 @@ flowchart TD
 - **Phase 9**: Evaluation harness & system verification (Built)
 - **Phase 10**: SIP health, benchmark comparison, user-entered cost drag & Monte Carlo goal probability (Built) — see [docs/insights.md](docs/insights.md)
 - **Phase 11**: Scheduled alerts (`DRIFT_ABOVE`, `SIP_DELAYED`, `GOAL_OFF_TRACK`), in-app notifications, signed webhooks & account-only email delivery (Built) — see [docs/alerts.md](docs/alerts.md)
+- **Phase 14**: Production Docker images, Caddy HTTPS compose stack, `check-config`, backups & CI/CD deployment workflows (Built; deployment not performed) — see [docs/deploy.md](docs/deploy.md)
+
+---
+
+## Production Deployment
+
+Production manifests (`docker-compose.prod.yml`, `docker-compose.prod-local.yml`, `deploy/caddy/Caddyfile`, `.env.prod.example`), `python -m app.cli check-config`, backup/restore scripts (`scripts/backup.sh`, `scripts/restore.sh`), CI/CD workflows (`.github/workflows/ci.yml`, `.github/workflows/deploy.yml`), and local prod-stack verification (`make prod-test`, `make backup-restore-test`) are documented in [docs/deploy.md](docs/deploy.md).
 

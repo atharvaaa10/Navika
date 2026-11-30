@@ -7,4 +7,8 @@ npm-debug.log*
 .git
 .env
 .env.*
-
+!.env.example
+e2e
+playwright-report
+test-results
+src/test

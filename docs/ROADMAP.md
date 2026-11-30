@@ -136,7 +136,7 @@ Update this table at the end of every phase.
 
 **Phase 13: Tax.** FIFO lots, short- and long-term classification, harvesting hints. Rules are intricate and change, so this is optional and must cite its rule sources.
 
-**Phase 14: Deployment.** AWS, CI/CD, secrets handling, backups, health checks and basic observability.
+**Phase 14: Deployment.** *(Built; deployment not performed)* AWS, CI/CD, secrets handling, backups, health checks and basic observability. See [docs/deploy.md](deploy.md).
 
 ## 10. Quality bar (every phase)
 
