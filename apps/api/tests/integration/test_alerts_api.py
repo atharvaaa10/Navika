@@ -90,6 +90,10 @@ def _public_resolver(_host: str, _port: int) -> list[str]:
     return PUBLIC_DNS_IP
 
 
+def _future_goal_date(days: int = 180) -> str:
+    return (datetime.now(UTC).date() + timedelta(days=days)).isoformat()
+
+
 @pytest.mark.asyncio
 async def test_drift_sip_goal_end_to_end_hysteresis_and_cooldown(
     client: AsyncClient, test_session: AsyncSession, seed_synthetic_funds: None
@@ -334,7 +338,7 @@ async def test_concurrent_evaluation_dedup_and_redis_lock(
         json={
             "name": "Concurrent Goal",
             "target_amount": "5000000.00",
-            "target_date": "2026-12-01",
+            "target_date": _future_goal_date(),
             "manual_current_value": "1000.00",
             "manual_monthly_sip": "100.00",
             "portfolio_ids": [],
@@ -342,6 +346,7 @@ async def test_concurrent_evaluation_dedup_and_redis_lock(
         },
         headers=headers,
     )
+    assert r_g.status_code == 201
     goal_id = str(r_g.json()["data"]["id"])
     r_rule = await client.post(
         "/api/v1/alerts/rules",
@@ -651,7 +656,7 @@ async def test_email_delivery_account_only_disabled_503_and_daily_cap(
                 json={
                     "name": f"CapGoal {i}",
                     "target_amount": "5000000.00",
-                    "target_date": "2026-12-01",
+                    "target_date": _future_goal_date(),
                     "manual_current_value": "100.00",
                     "manual_monthly_sip": "10.00",
                     "portfolio_ids": [],
@@ -659,6 +664,7 @@ async def test_email_delivery_account_only_disabled_503_and_daily_cap(
                 },
                 headers=headers,
             )
+            assert rg.status_code == 201
             gid = str(rg.json()["data"]["id"])
             rr = await client.post(
                 "/api/v1/alerts/rules",
@@ -707,7 +713,7 @@ async def test_ownership_404_and_401_matrix(client: AsyncClient) -> None:
         json={
             "name": "Owner Goal",
             "target_amount": "1000000.00",
-            "target_date": "2026-12-01",
+            "target_date": _future_goal_date(),
             "manual_current_value": "100.00",
             "manual_monthly_sip": "10.00",
             "portfolio_ids": [],
@@ -715,6 +721,7 @@ async def test_ownership_404_and_401_matrix(client: AsyncClient) -> None:
         },
         headers=headers_a,
     )
+    assert rg.status_code == 201
     goal_id = str(rg.json()["data"]["id"])
     rr = await client.post(
         "/api/v1/alerts/rules",
