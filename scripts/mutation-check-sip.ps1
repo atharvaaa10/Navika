@@ -33,9 +33,11 @@ try {
 
     # (c) Run concurrent executor test 10 times WITHOUT installment row lock
     Write-Host "`n[Step 3] Running test_idempotent_execution_and_concurrent_skip 10 times WITHOUT installment row lock..."
+    $mutatedFailures = 0
     for ($i = 1; $i -le 10; $i++) {
         Write-Host "`n--- Iteration $i / 10 (WITHOUT INSTALLMENT LOCK) ---"
-        docker compose exec api uv run pytest tests/integration/test_sips_api.py -k test_idempotent_execution_and_concurrent_skip
+        docker compose exec -T api uv run pytest tests/integration/test_sips_api.py -k test_idempotent_execution_and_concurrent_skip
+        if ($LASTEXITCODE -ne 0) { $mutatedFailures++ }
     }
 }
 finally {
@@ -50,12 +52,24 @@ finally {
 
 # (e) Run concurrent test 10 times WITH installment row lock restored
 Write-Host "`n[Step 5] Running test_idempotent_execution_and_concurrent_skip 10 times WITH installment row lock RESTORED..."
+$restoredFailures = 0
 for ($i = 1; $i -le 10; $i++) {
     Write-Host "`n--- Iteration $i / 10 (WITH INSTALLMENT LOCK RESTORED) ---"
-    docker compose exec api uv run pytest tests/integration/test_sips_api.py -k test_idempotent_execution_and_concurrent_skip
+    docker compose exec -T api uv run pytest tests/integration/test_sips_api.py -k test_idempotent_execution_and_concurrent_skip
+    if ($LASTEXITCODE -ne 0) { $restoredFailures++ }
 }
 
 # (f) Verify git diff proves nothing is left over
 Write-Host "`n[Step 6] Verifying working tree cleanliness for $svcPath..."
+$dirty = git status --short -- $svcPath
 git diff --stat -- $svcPath
+Write-Host "`nSummary: mutatedFailures=$mutatedFailures/10, restoredFailures=$restoredFailures/10 (expected 0)"
+if ($mutatedFailures -eq 0) {
+    Write-Host "NOTE: cannot self-assert removal of get_installment_for_update alone because defense-in-depth layers (PortfolioRepository.get_for_update, TransactionService portfolio lock, and uq_transactions_sip_installment_id) still prevent duplicate installment execution." -ForegroundColor Yellow
+}
+if ($restoredFailures -gt 0 -or -not [string]::IsNullOrWhiteSpace(($dirty | Out-String))) {
+    Write-Host "MUTATION CHECK FAILED." -ForegroundColor Red
+    exit 1
+}
 Write-Host "`nSIP mutation check complete."
+exit 0

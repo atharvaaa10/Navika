@@ -94,6 +94,13 @@ finally {
     Write-Host "Restored Test Exit Code: Expected 0 (passed) | Actual: $restore2ExitCode" -ForegroundColor Gray
 }
 
+$dirty = git status --short -- $constantsPath $valuationPath
+if ($mutation1ExitCode -eq 0 -or $mutation2ExitCode -eq 0 -or $restore1ExitCode -ne 0 -or $restore2ExitCode -ne 0 -or -not [string]::IsNullOrWhiteSpace(($dirty | Out-String))) {
+    Write-Host "MUTATION CHECK FAILED: mut1=$mutation1ExitCode mut2=$mutation2ExitCode res1=$restore1ExitCode res2=$restore2ExitCode" -ForegroundColor Red
+    exit 1
+}
+
 Write-Host "`n========================================================" -ForegroundColor Cyan
 Write-Host " Mutation Checks Completed Successfully                " -ForegroundColor Cyan
 Write-Host "========================================================" -ForegroundColor Cyan
+exit 0

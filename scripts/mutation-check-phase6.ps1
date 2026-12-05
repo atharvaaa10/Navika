@@ -133,6 +133,13 @@ finally {
     Write-Host "Restored Test Exit Code: Expected 0 (passed) | Actual: $restore3ExitCode" -ForegroundColor Gray
 }
 
+$dirty = git status --short -- $constantsPath $riskPath
+if ($mutation1ExitCode -eq 0 -or $mutation2ExitCode -eq 0 -or $mutation3ExitCode -eq 0 -or $restore1ExitCode -ne 0 -or $restore2ExitCode -ne 0 -or $restore3ExitCode -ne 0 -or -not [string]::IsNullOrWhiteSpace(($dirty | Out-String))) {
+    Write-Host "MUTATION CHECK FAILED: mut=($mutation1ExitCode,$mutation2ExitCode,$mutation3ExitCode) res=($restore1ExitCode,$restore2ExitCode,$restore3ExitCode)" -ForegroundColor Red
+    exit 1
+}
+
 Write-Host "`n========================================================" -ForegroundColor Cyan
 Write-Host " Phase 6 Mutation Checks Completed Successfully         " -ForegroundColor Cyan
 Write-Host "========================================================" -ForegroundColor Cyan
+exit 0

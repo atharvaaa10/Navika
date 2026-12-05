@@ -36,9 +36,11 @@ try {
 
     # (c) Run concurrent commit test 5 times WITHOUT row lock
     Write-Host "`n[Step 3] Running test_concurrency_double_commit 5 times WITHOUT row locks..."
+    $mutatedFailures = 0
     for ($i = 1; $i -le 5; $i++) {
         Write-Host "`n--- Iteration $i / 5 (WITHOUT ROW LOCKS) ---"
         & $DC exec -T api pytest tests/integration/test_imports_api.py -k test_concurrency_double_commit -v
+        if ($LASTEXITCODE -ne 0) { $mutatedFailures++ }
     }
 }
 finally {
@@ -53,12 +55,21 @@ finally {
 
 # (e) Run concurrent test 5 times WITH row locks restored
 Write-Host "`n[Step 5] Running test_concurrency_double_commit 5 times WITH ROW LOCKS RESTORED..."
+$restoredFailures = 0
 for ($i = 1; $i -le 5; $i++) {
     Write-Host "`n--- Iteration $i / 5 (WITH ROW LOCKS RESTORED) ---"
     & $DC exec -T api pytest tests/integration/test_imports_api.py -k test_concurrency_double_commit -v
+    if ($LASTEXITCODE -ne 0) { $restoredFailures++ }
 }
 
 # (f) Verify git diff proves nothing is left over
 Write-Host "`n[Step 6] Verifying working tree cleanliness for $svcPath..."
+$dirty = git status --short -- $svcPath
 git diff --stat -- $svcPath
+Write-Host "`nSummary: mutatedFailures=$mutatedFailures/5 (expected >=1), restoredFailures=$restoredFailures/5 (expected 0)"
+if ($mutatedFailures -eq 0 -or $restoredFailures -gt 0 -or -not [string]::IsNullOrWhiteSpace(($dirty | Out-String))) {
+    Write-Host "MUTATION CHECK FAILED." -ForegroundColor Red
+    exit 1
+}
 Write-Host "`nImport mutation check complete."
+exit 0

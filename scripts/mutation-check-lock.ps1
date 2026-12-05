@@ -33,9 +33,11 @@ try {
 
     # (c) Run concurrent test 10 times WITHOUT row lock
     Write-Host "`n[Step 3] Running test_concurrent_transactions_acquire_lock_safely 10 times WITHOUT row lock..."
+    $mutatedFailures = 0
     for ($i = 1; $i -le 10; $i++) {
         Write-Host "`n--- Iteration $i / 10 (WITHOUT LOCK) ---"
-        docker compose exec api uv run pytest tests/integration/test_transactions_api.py -k test_concurrent_transactions_acquire_lock_safely
+        docker compose exec -T api uv run pytest tests/integration/test_transactions_api.py -k test_concurrent_transactions_acquire_lock_safely
+        if ($LASTEXITCODE -ne 0) { $mutatedFailures++ }
     }
 }
 finally {
@@ -50,13 +52,22 @@ finally {
 
 # (e) Run concurrent test 10 times WITH row lock restored
 Write-Host "`n[Step 5] Running test_concurrent_transactions_acquire_lock_safely 10 times WITH row lock RESTORED..."
+$restoredFailures = 0
 for ($i = 1; $i -le 10; $i++) {
     Write-Host "`n--- Iteration $i / 10 (WITH LOCK RESTORED) ---"
-    docker compose exec api uv run pytest tests/integration/test_transactions_api.py -k test_concurrent_transactions_acquire_lock_safely
+    docker compose exec -T api uv run pytest tests/integration/test_transactions_api.py -k test_concurrent_transactions_acquire_lock_safely
+    if ($LASTEXITCODE -ne 0) { $restoredFailures++ }
 }
 
 # (f) Verify git diff proves nothing is left over
 Write-Host "`n[Step 6] Verifying working tree cleanliness for $svcPath..."
+$dirty = git status --short -- $svcPath
 git diff --stat -- $svcPath
+Write-Host "`nSummary: mutatedFailures=$mutatedFailures/10 (expected >=1), restoredFailures=$restoredFailures/10 (expected 0)"
+if ($mutatedFailures -eq 0 -or $restoredFailures -gt 0 -or -not [string]::IsNullOrWhiteSpace(($dirty | Out-String))) {
+    Write-Host "MUTATION CHECK FAILED." -ForegroundColor Red
+    exit 1
+}
 Write-Host "`nMutation lock check complete."
+exit 0
 

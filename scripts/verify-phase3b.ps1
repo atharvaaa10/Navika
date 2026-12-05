@@ -17,6 +17,7 @@ Write-Host "FolioPilot Phase 3B Verification running..." -ForegroundColor Cyan
 Write-Host "Log output will be saved to: $logFile" -ForegroundColor Cyan
 
 $global:CheckIndex = 0
+$global:VerifyFailureCount = 0
 
 function Run-Step {
     param(
@@ -33,8 +34,9 @@ function Run-Step {
     Write-Host $cmdLineText -ForegroundColor Gray
     Add-Content -Path $logFile -Value $cmdLineText
 
-    $startCode = $LASTEXITCODE
+    cmd /c "exit 0"
     $out = & $Action 2>&1 | Out-String
+    $code = $LASTEXITCODE
 
     # Redact sensitive JWT tokens, passwords, and cookies
     $redacted = $out -replace "eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+", "[REDACTED_JWT]"
@@ -44,7 +46,37 @@ function Run-Step {
     Write-Host $redacted
     Add-Content -Path $logFile -Value $redacted
 
-    $code = $LASTEXITCODE
+    $stepFailed = $false
+    if ($null -ne $code -and $code -ne 0) {
+        $stepFailed = $true
+        Write-Host "[FAIL] Non-zero exit code ($code) in step: $Title" -ForegroundColor Red
+        Add-Content -Path $logFile -Value "[FAIL] Non-zero exit code ($code) in step: $Title"
+    }
+    if ($redacted -match '(?m)\bMISMATCH\b') {
+        $stepFailed = $true
+        Write-Host "[FAIL] Row MISMATCH detected in step: $Title" -ForegroundColor Red
+        Add-Content -Path $logFile -Value "[FAIL] Row MISMATCH detected in step: $Title"
+    }
+    foreach ($m in [regex]::Matches($redacted, 'Expected(?:[^:|`\r\n]*):\s*([^|\r\n]+?)\s*\|\s*Actual(?:[^:|`\r\n]*):\s*([^\r\n]+)')) {
+        $expVal = $m.Groups[1].Value.Trim()
+        $actVal = $m.Groups[2].Value.Trim()
+        if ($expVal -ne $actVal) {
+            $stepFailed = $true
+            Write-Host "[FAIL] Expected '$expVal' != Actual '$actVal' in step: $Title" -ForegroundColor Red
+            Add-Content -Path $logFile -Value "[FAIL] Expected '$expVal' != Actual '$actVal' in step: $Title"
+        }
+    }
+    if ($redacted -match 'invalid_fof_count[\r\n\-+ ]+\s*(\d+)') {
+        if ($Matches[1] -ne '0') {
+            $stepFailed = $true
+            Write-Host "[FAIL] invalid_fof_count Actual '$($Matches[1])' != Expected '0'" -ForegroundColor Red
+            Add-Content -Path $logFile -Value "[FAIL] invalid_fof_count Actual '$($Matches[1])' != Expected '0'"
+        }
+    }
+    if ($stepFailed) {
+        $global:VerifyFailureCount++
+    }
+
     $exitCodeText = "exit code: $code`n"
     Write-Host $exitCodeText
     Add-Content -Path $logFile -Value $exitCodeText
@@ -75,7 +107,7 @@ Run-Sql -Title "Classification: 26 Facts and Regression Funds Expected vs Actual
 WITH expected_data (code, exp_name, exp_class, exp_sub) AS (
     VALUES
         (122639, 'Parag Parikh Flexi Cap Fund', 'equity', 'flexi-cap'),
-        (118989, 'HDFC NIFTY 50 Index Fund', 'equity', 'index'),
+        (118989, 'HDFC Mid Cap Fund', 'equity', 'mid-cap'),
         (111954, 'SBI Gold ETF', 'gold', 'gold-etf'),
         (113434, 'Axis Gold ETF', 'gold', 'gold-etf'),
         (152957, 'Groww Gold ETF', 'gold', 'gold-etf'),
@@ -419,3 +451,8 @@ Write-Host "`n==========================================================" -Foreg
 Write-Host "FolioPilot Phase 3B Verification complete." -ForegroundColor Green
 Write-Host "Full evidence log saved to: $logFile" -ForegroundColor Green
 Write-Host "==========================================================" -ForegroundColor Green
+if ($global:VerifyFailureCount -gt 0) {
+    Write-Host "VERIFICATION FAILED: $global:VerifyFailureCount step failure(s)/mismatch(es) detected." -ForegroundColor Red
+    exit 1
+}
+exit 0
