@@ -36,12 +36,14 @@ interface ValueSeriesChartProps {
   portfolioId?: string;
   initialPoints?: SeriesPoint[];
   title?: string;
+  refreshKey?: string | number;
 }
 
 export function ValueSeriesChart({
   portfolioId,
   initialPoints = [],
   title = "Portfolio Value Over Time",
+  refreshKey,
 }: ValueSeriesChartProps): React.JSX.Element {
   const isMounted = useSyncExternalStore(
     emptySubscribe,
@@ -54,10 +56,34 @@ export function ValueSeriesChart({
   const [loading, setLoading] = useState<boolean>(false);
 
   React.useEffect(() => {
-    if (initialPoints.length > 0 && points.length === 0) {
+    if (initialPoints.length > 0 && range === "1y" && refreshKey === undefined) {
       setPoints(initialPoints);
     }
-  }, [initialPoints]);
+  }, [initialPoints, range, refreshKey]);
+
+  React.useEffect(() => {
+    if (!isMounted || !portfolioId) return;
+    if (initialPoints.length > 0 && range === "1y" && refreshKey === undefined) return;
+    let cancelled = false;
+    setLoading(true);
+    getPortfolioValueSeries(portfolioId, range)
+      .then((res) => {
+        if (!cancelled) {
+          setPoints(res.points);
+        }
+      })
+      .catch(() => {
+        // Keep existing points on failure
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isMounted, portfolioId, range, initialPoints.length, refreshKey]);
 
   const handleRangeChange = async (newRange: RangeOption) => {
     setRange(newRange);

@@ -486,7 +486,10 @@ export default function PortfolioDetailPage({ params }: PageProps) {
       {valuationData ? (
         <div className="space-y-6">
           <ValuationCards totals={valuationData.totals} />
-          <ValueSeriesChart portfolioId={id} />
+          <ValueSeriesChart
+            portfolioId={id}
+            refreshKey={`${transactions.length}-${valuationData.totals.current_value}`}
+          />
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-3">
