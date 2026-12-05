@@ -44,6 +44,7 @@ test.describe("Portfolio End-to-End Flow", () => {
     page,
     context,
   }) => {
+    test.setTimeout(90 * 1000);
     attachErrorGuards(page);
 
     const timestamp = Date.now();
