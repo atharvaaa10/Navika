@@ -13,6 +13,26 @@ from app.ai.llm import (
     ToolCallEvent,
     UsageEvent,
 )
+from app.services.search_query import tokenize_retrieval_query, tokenize_retrieval_text
+
+
+def _select_best_passage(query: str, passages: list[dict[str, Any]]) -> dict[str, Any]:
+    """Select the passage with the highest non-stopword overlap against query, preserving order on ties."""
+    q_tokens = set(tokenize_retrieval_query(query))
+    if not q_tokens or len(passages) == 1:
+        return passages[0]
+    best = passages[0]
+    best_score = -1
+    for p in passages:
+        haystack = " ".join(
+            str(p.get(field) or "") for field in ("document_title", "section", "text")
+        )
+        p_tokens = set(tokenize_retrieval_text(haystack))
+        score = len(q_tokens & p_tokens)
+        if score > best_score:
+            best_score = score
+            best = p
+    return best
 
 
 class FakeClient(LLMClient):
@@ -97,7 +117,7 @@ class FakeClient(LLMClient):
                     passages = []
 
                 if passages and isinstance(passages, list):
-                    first = passages[0]
+                    first = _select_best_passage(last_user_msg, passages)
                     p_text = str(first.get("text") or "").strip()
                     p_num = int(first.get("n") or 1)
                     # Extract first sentence safely without breaking decimals like 0.95%

@@ -2,8 +2,53 @@
 
 import json
 
+from app.ai.fake import FakeClient
+from app.ai.llm import TextDeltaEvent
 from app.ai.prompts import ASSISTANT_DISCLAIMER, PROMPT_VERSION, SYSTEM_PROMPT, build_system_prompt
 from app.ai.sse import format_sse_event, format_sse_heartbeat
+
+
+def test_fake_client_prefers_query_matched_passage() -> None:
+    """FakeClient selects the passage matching query terms rather than blindly picking index 0."""
+    import asyncio
+
+    client = FakeClient()
+    messages = [
+        {"role": "user", "content": "What is the expense ratio of Synthetic Growth Fund?"},
+        {
+            "role": "tool",
+            "name": "search_documents",
+            "content": json.dumps(
+                {
+                    "passages": [
+                        {
+                            "n": 1,
+                            "document_title": "Synthetic Debt Factsheet",
+                            "section": "Summary",
+                            "text": "Exit load is 0.50% within 90 days.",
+                        },
+                        {
+                            "n": 2,
+                            "document_title": "Synthetic Growth Factsheet",
+                            "section": "Fees",
+                            "text": "Direct Plan Total Expense Ratio is 0.45% per annum.",
+                        },
+                    ]
+                }
+            ),
+        },
+    ]
+
+    async def _collect() -> str:
+        out: list[str] = []
+        async for ev in client.stream_turn(system_prompt="test", messages=messages):
+            if isinstance(ev, TextDeltaEvent):
+                out.append(ev.text)
+        return "".join(out)
+
+    reply = asyncio.run(_collect())
+    assert "0.45%" in reply
+    assert "[2]" in reply
 
 
 def test_system_prompt_version_and_disclaimer() -> None:
