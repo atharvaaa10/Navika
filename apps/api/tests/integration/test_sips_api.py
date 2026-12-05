@@ -717,3 +717,51 @@ async def test_sips_query_count_no_n_plus_one(
         )
     finally:
         event.remove(sync_engine, "before_cursor_execute", before_cursor_execute)
+
+
+@pytest.mark.asyncio
+async def test_pause_and_same_day_resume_and_past_resume_422(
+    client: AsyncClient, test_session: AsyncSession
+) -> None:
+    """Same-day resume cancels an un-elapsed pause; past-date resume is rejected with 422."""
+    from datetime import timedelta
+
+    headers = await _get_auth_headers(client, "sip_resume_same_day@example.com")
+    fund = await _seed_test_fund(test_session, scheme_code=160099)
+
+    r_port = await client.post("/api/v1/portfolios", json={"name": "ResumePort"}, headers=headers)
+    assert r_port.status_code == 201
+    p_id = r_port.json()["data"]["id"]
+
+    r_sip = await client.post(
+        f"/api/v1/portfolios/{p_id}/sips",
+        json={
+            "scheme_code": fund.scheme_code,
+            "amount": "1000.00",
+            "day_of_month": 10,
+            "start_date": "2026-01-05",
+        },
+        headers=headers,
+    )
+    assert r_sip.status_code == 201
+    sip_id = r_sip.json()["data"]["id"]
+
+    # Pause without explicit date -> pauses effective today
+    r_pause = await client.post(f"/api/v1/portfolios/{p_id}/sips/{sip_id}/pause", headers=headers)
+    assert r_pause.status_code == 200
+    assert r_pause.json()["data"]["status"] == "paused"
+    paused_from = date.fromisoformat(r_pause.json()["data"]["pauses"][0]["paused_from"])
+
+    # Past date strictly before paused_from -> 422
+    r_past = await client.post(
+        f"/api/v1/portfolios/{p_id}/sips/{sip_id}/resume",
+        json={"on_date": (paused_from - timedelta(days=1)).isoformat()},
+        headers=headers,
+    )
+    assert r_past.status_code == 422
+
+    # Same-day resume (default today == paused_from) -> cancels pause cleanly
+    r_resume = await client.post(f"/api/v1/portfolios/{p_id}/sips/{sip_id}/resume", headers=headers)
+    assert r_resume.status_code == 200
+    assert r_resume.json()["data"]["status"] == "active"
+    assert r_resume.json()["data"]["pauses"] == []

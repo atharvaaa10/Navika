@@ -407,6 +407,7 @@ class SipService:
             raise ValidationError("Pause interval overlaps with existing pause intervals")
 
         await SipRepository.create_pause(session, sip_id=sip.id, paused_from=p_from)
+        session.expire(sip, ["pauses"])
 
         loaded_sip = await SipRepository.get_by_id(session, sip.id)
         assert loaded_sip is not None
@@ -439,10 +440,15 @@ class SipService:
             raise SipNotPausedError("SIP is not currently paused")
 
         p_on = on_date if on_date is not None else today_kolkata
-        if p_on <= open_pause.paused_from:
-            raise ValidationError("Resume date must be strictly after pause start date")
+        if p_on < open_pause.paused_from:
+            raise ValidationError("Resume date cannot precede pause start date")
 
-        open_pause.resumed_on = p_on
+        if p_on == open_pause.paused_from:
+            # Same-day resume cancels an un-elapsed [d, d) pause while honoring chk_sip_pause_dates.
+            await session.delete(open_pause)
+            session.expire(sip, ["pauses"])
+        else:
+            open_pause.resumed_on = p_on
         await session.flush()
 
         loaded_sip = await SipRepository.get_by_id(session, sip.id)
