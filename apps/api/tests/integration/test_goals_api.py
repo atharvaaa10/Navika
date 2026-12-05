@@ -49,17 +49,27 @@ async def _create_portfolio(
 
 
 async def _ensure_synthetic_funds(db: AsyncSession) -> None:
+    from datetime import UTC, datetime
+
+    now = datetime.now(UTC)
     res = await db.execute(select(Fund).where(Fund.scheme_code == SYNTHETIC_PPFC.scheme_code))
     fund = res.scalar_one_or_none()
     if not fund:
         fund = Fund(
             scheme_code=SYNTHETIC_PPFC.scheme_code,
             name=SYNTHETIC_PPFC.name,
-            isin=SYNTHETIC_PPFC.isin,
+            name_normalized=SYNTHETIC_PPFC.name.lower(),
+            isin_growth=SYNTHETIC_PPFC.isin_growth,
+            isin_reinvest=SYNTHETIC_PPFC.isin_reinvest,
             amc="Synthetic AMC",
-            category="Growth",
-            sub_category="flexi-cap",
+            category_raw="Open Ended Schemes(Equity Scheme - Flexi Cap Fund)",
+            sub_category=SYNTHETIC_PPFC.sub_category,
             asset_class=SYNTHETIC_PPFC.asset_class,
+            classification_source="category",
+            plan_type="direct",
+            option_type="growth",
+            first_seen_at=now,
+            last_seen_at=now,
         )
         db.add(fund)
         await db.commit()

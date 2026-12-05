@@ -936,7 +936,7 @@ def generate_fixtures() -> dict[str, Any]:
         "disclaimer": disclaimer_text,
     }
 
-    rebalance_no_targets = {
+    rebalance_no_targets: dict[str, Any] = {
         "portfolio_id": portfolio_id,
         "as_of": "2026-11-24",
         "total_value": "0.00",
@@ -956,7 +956,7 @@ def generate_fixtures() -> dict[str, Any]:
         "disclaimer": disclaimer_text,
     }
 
-    rebalance_no_holdings = {
+    rebalance_no_holdings: dict[str, Any] = {
         "portfolio_id": portfolio_id,
         "as_of": "2026-11-24",
         "total_value": "0.00",
@@ -1065,7 +1065,7 @@ def generate_fixtures() -> dict[str, Any]:
         "as_of": "2026-11-24",
     }
 
-    risk_with_reason = {
+    risk_with_reason: dict[str, Any] = {
         "scope": "portfolio",
         "portfolio_id": portfolio_id,
         "as_of": "2026-11-24",

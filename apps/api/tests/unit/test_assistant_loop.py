@@ -1,19 +1,39 @@
 """Unit tests for assistant multi-iteration streaming loop and cancellation handling."""
 
-from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from datetime import UTC, datetime
+from typing import Any, cast
 from uuid import uuid4
 
 import pytest
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.ai.assistant_loop import run_assistant_turn
 from app.ai.fake import FakeClient
-from app.ai.llm import StopReasonEvent, TextDeltaEvent, ToolCallEvent, UsageEvent
+from app.ai.llm import (
+    LLMStreamEvent,
+    StopReasonEvent,
+    TextDeltaEvent,
+    ToolCallEvent,
+    UsageEvent,
+)
 from app.ai.tools.registry import Tool, ToolContext, ToolRegistry
 from app.core.config import Settings
 from app.models.user import User
 from app.repositories.assistant import AssistantRepository
+
+
+class _DummySessionFactory:
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    def __call__(self) -> AbstractAsyncContextManager[AsyncSession]:
+        @asynccontextmanager
+        async def _ctx() -> AsyncIterator[AsyncSession]:
+            yield self._session
+
+        return _ctx()
 
 
 @pytest.mark.asyncio
@@ -32,7 +52,7 @@ async def test_assistant_loop_plain_text(test_session: AsyncSession) -> None:
     conv = await AssistantRepository.create_conversation(test_session, user_id, "Test chat")
     await test_session.commit()
 
-    scripted = [
+    scripted: list[list[LLMStreamEvent]] = [
         [
             TextDeltaEvent(text="Hello from AI"),
             UsageEvent(input_tokens=10, output_tokens=5, usage_estimated=False),
@@ -42,24 +62,14 @@ async def test_assistant_loop_plain_text(test_session: AsyncSession) -> None:
     fake_client = FakeClient(scripted_turns=scripted)
     registry = ToolRegistry()
 
-    # Create dummy session factory that yields test_session
-    from contextlib import asynccontextmanager
-
-    class DummyFactory:
-        def __call__(self):
-            @asynccontextmanager
-            async def _ctx():
-                yield test_session
-
-            return _ctx()
-
-    settings = Settings(llm_model="test-model", llm_provider="fake")
+    session_factory = cast(async_sessionmaker[AsyncSession], _DummySessionFactory(test_session))
+    settings = Settings(LLM_MODEL="test-model", LLM_PROVIDER="fake")
     clock = datetime(2026, 11, 24, tzinfo=UTC)
     tool_ctx = ToolContext(
-        user_id=user_id, session_factory=DummyFactory(), clock=clock, settings=settings
+        user_id=user_id, session_factory=session_factory, clock=clock, settings=settings
     )
 
-    chunks = []
+    chunks: list[str] = []
     async for chunk in run_assistant_turn(
         llm_client=fake_client,
         tool_registry=registry,
@@ -67,7 +77,7 @@ async def test_assistant_loop_plain_text(test_session: AsyncSession) -> None:
         conversation_id=conv.id,
         user_message_content="Hi",
         message_history=[],
-        session_factory=DummyFactory(),
+        session_factory=session_factory,
         user_id=user_id,
         settings=settings,
         clock=clock,
@@ -98,7 +108,7 @@ async def test_assistant_loop_max_iterations_ceiling(test_session: AsyncSession)
     await test_session.commit()
 
     # Script 6 tool request turns + 1 final summary turn (verifying ceiling of 6 iterations)
-    scripted = []
+    scripted: list[list[LLMStreamEvent]] = []
     for i in range(6):
         scripted.append(
             [
@@ -124,7 +134,7 @@ async def test_assistant_loop_max_iterations_ceiling(test_session: AsyncSession)
     class DummyArgs(BaseModel):
         model_config = ConfigDict(extra="forbid")
 
-    async def dummy_handler(_args, _ctx):
+    async def dummy_handler(_args: DummyArgs, _ctx: ToolContext) -> dict[str, Any]:
         return {"result": "ok"}
 
     registry = ToolRegistry()
@@ -132,21 +142,14 @@ async def test_assistant_loop_max_iterations_ceiling(test_session: AsyncSession)
         Tool(name="dummy_tool", description="dummy", args_model=DummyArgs, handler=dummy_handler)
     )
 
-    class DummyFactory:
-        def __call__(self):
-            @asynccontextmanager
-            async def _ctx():
-                yield test_session
-
-            return _ctx()
-
-    settings = Settings(llm_model="test-model", llm_provider="fake")
+    session_factory = cast(async_sessionmaker[AsyncSession], _DummySessionFactory(test_session))
+    settings = Settings(LLM_MODEL="test-model", LLM_PROVIDER="fake")
     clock = datetime(2026, 11, 24, tzinfo=UTC)
     tool_ctx = ToolContext(
-        user_id=user_id, session_factory=DummyFactory(), clock=clock, settings=settings
+        user_id=user_id, session_factory=session_factory, clock=clock, settings=settings
     )
 
-    chunks = []
+    chunks: list[str] = []
     async for chunk in run_assistant_turn(
         llm_client=fake_client,
         tool_registry=registry,
@@ -154,7 +157,7 @@ async def test_assistant_loop_max_iterations_ceiling(test_session: AsyncSession)
         conversation_id=conv.id,
         user_message_content="Iterate",
         message_history=[],
-        session_factory=DummyFactory(),
+        session_factory=session_factory,
         user_id=user_id,
         settings=settings,
         clock=clock,

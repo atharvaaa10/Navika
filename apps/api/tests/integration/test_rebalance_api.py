@@ -91,6 +91,9 @@ async def _record_transaction(
 
 
 async def _ensure_synthetic_funds(db: AsyncSession) -> None:
+    from datetime import UTC, datetime
+
+    now = datetime.now(UTC)
     for synth in (SYNTHETIC_PPFC, SYNTHETIC_VALUATION_FUND):
         res = await db.execute(select(Fund).where(Fund.scheme_code == synth.scheme_code))
         fund = res.scalar_one_or_none()
@@ -98,11 +101,18 @@ async def _ensure_synthetic_funds(db: AsyncSession) -> None:
             fund = Fund(
                 scheme_code=synth.scheme_code,
                 name=synth.name,
-                isin=synth.isin,
+                name_normalized=synth.name.lower(),
+                isin_growth=synth.isin_growth,
+                isin_reinvest=synth.isin_reinvest,
                 amc="Synthetic AMC",
-                category="Growth",
-                sub_category="flexi-cap",
+                category_raw="Open Ended Schemes(Equity Scheme - Flexi Cap Fund)",
+                sub_category=synth.sub_category,
                 asset_class=synth.asset_class,
+                classification_source="category",
+                plan_type="direct",
+                option_type="growth",
+                first_seen_at=now,
+                last_seen_at=now,
             )
             db.add(fund)
     await db.commit()

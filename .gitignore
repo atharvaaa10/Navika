@@ -74,3 +74,4 @@ Thumbs.db
 
 # Phase 9 Evaluation Outputs
 apps/api/evals/results/
+apps/api/evals/local-docs/

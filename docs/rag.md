@@ -102,7 +102,21 @@ Set via environment variables (placeholders live in `.env.example`):
 
 ---
 
-## 6. Known Limitations
+## 6. Inspecting Real Factsheets Locally (`make doc-inspect`)
+
+To test how FolioPilot's Phase 8 PDF extraction, header/footer removal, and prose/table chunking behave on real mutual fund factsheets or SIDs without uploading them, writing to the database, or making network calls:
+
+1. Place your PDF under the gitignored folder `apps/api/evals/local-docs/` (for example, `apps/api/evals/local-docs/hdfc-factsheet.pdf`).
+2. Run:
+   ```powershell
+   make doc-inspect FILE=hdfc-factsheet.pdf
+   # or: make doc-inspect FILE=apps/api/evals/local-docs/hdfc-factsheet.pdf
+   ```
+3. The command outputs page count, average extractable characters per page, detected tables, text vs. table chunk counts, chunk size statistics (`min`, `median`, `max`), pages with no text, stripped header/footer lines, the first 5 chunks and every table chunk (trimmed to 500 characters), and warnings such as `no extractable text: probably scanned`.
+
+---
+
+## 7. Known Limitations
 
 - **No OCR**: Scanned image-only PDFs fail ingestion cleanly with `DOCUMENT_NO_TEXT`.
 - **Table Structure**: Nested/multi-header tables rely on `pdfplumber` line detection; heavily merged layouts may flatten into prose.

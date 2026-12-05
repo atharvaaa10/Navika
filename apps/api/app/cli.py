@@ -350,12 +350,42 @@ def run_check_config() -> None:
     print("check-config PASSED: all production configuration checks satisfied.")
 
 
+def run_doc_inspect(file_arg: str) -> None:
+    """Inspect a local PDF through Phase 8 extraction and chunking without DB or network."""
+    from app.core.errors import DocumentFileInvalidError
+    from app.services.doc_inspect import (
+        format_inspection_report,
+        inspect_pdf_bytes,
+        resolve_inspection_path,
+    )
+    from app.services.doc_pdf import DocumentExtractionError
+
+    target = resolve_inspection_path(file_arg)
+    if not target.is_file():
+        print(
+            f"Error: File not found: {file_arg} "
+            "(place real factsheets under apps/api/evals/local-docs/)"
+        )
+        sys.exit(1)
+
+    pdf_bytes = target.read_bytes()
+    try:
+        report = inspect_pdf_bytes(pdf_bytes, file_name=target.name)
+    except (DocumentFileInvalidError, DocumentExtractionError) as exc:
+        code = getattr(exc, "code", None) or getattr(exc, "failure_code", "DOCUMENT_ERROR")
+        msg = getattr(exc, "message", str(exc))
+        print(f"doc-inspect FAILED [{code}]: {msg}")
+        sys.exit(1)
+
+    print(format_inspection_report(report))
+
+
 def main() -> None:
     if len(sys.argv) < 2:
         print(
             "Usage: python -m app.cli "
             "[sync-nav | backfill-nav <scheme_code> | reclassify | run-sips | "
-            "embed-pending | reembed | seed-demo-docs <email> | check-config]"
+            "embed-pending | reembed | seed-demo-docs <email> | check-config | doc-inspect <file>]"
         )
         sys.exit(1)
 
@@ -385,11 +415,16 @@ def main() -> None:
         run_seed_demo_docs(sys.argv[2])
     elif cmd == "check-config":
         run_check_config()
+    elif cmd == "doc-inspect":
+        if len(sys.argv) < 3 or not sys.argv[2].strip():
+            print("Error: Missing FILE argument. Usage: python -m app.cli doc-inspect <path>")
+            sys.exit(1)
+        run_doc_inspect(sys.argv[2])
     else:
         print(
             f"Unknown command '{cmd}'. "
             "Available commands: sync-nav, backfill-nav, reclassify, run-sips, "
-            "embed-pending, reembed, seed-demo-docs, check-config"
+            "embed-pending, reembed, seed-demo-docs, check-config, doc-inspect"
         )
         sys.exit(1)
 

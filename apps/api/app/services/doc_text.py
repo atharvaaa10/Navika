@@ -54,11 +54,11 @@ def clean_page_text(text: str) -> str:
     return joined.strip()
 
 
-def strip_repeated_headers_footers(pages_texts: list[str]) -> list[str]:
-    """Strip repeated header or footer lines appearing on > half of pages (exact line match)."""
+def find_repeated_headers_footers(pages_texts: list[str]) -> list[str]:
+    """Return sorted header or footer lines appearing on > half of pages."""
     total_pages = len(pages_texts)
     if total_pages < 2:
-        return list(pages_texts)
+        return []
 
     threshold = total_pages / 2.0
     line_page_counts: dict[str, int] = {}
@@ -72,7 +72,12 @@ def strip_repeated_headers_footers(pages_texts: list[str]) -> list[str]:
         for ln in candidate_lines:
             line_page_counts[ln] = line_page_counts.get(ln, 0) + 1
 
-    repeated = {ln for ln, cnt in line_page_counts.items() if cnt > threshold}
+    return sorted(ln for ln, cnt in line_page_counts.items() if cnt > threshold)
+
+
+def strip_repeated_headers_footers(pages_texts: list[str]) -> list[str]:
+    """Strip repeated header or footer lines appearing on > half of pages (exact line match)."""
+    repeated = set(find_repeated_headers_footers(pages_texts))
     if not repeated:
         return list(pages_texts)
 

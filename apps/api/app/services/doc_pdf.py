@@ -113,12 +113,17 @@ def validate_pdf_bytes(pdf_bytes: bytes) -> int:
     return page_count
 
 
-def extract_pdf_pages(pdf_bytes: bytes) -> list[ExtractedPage]:
-    """Extract per-page prose (excluding table regions) and structured tables from PDF bytes."""
+def extract_raw_pdf_pages(pdf_bytes: bytes) -> tuple[list[ExtractedPage], float]:
+    """Validate and extract raw per-page prose/tables plus average characters per page.
+
+    Does not enforce ``DOCUMENT_MIN_CHARS_PER_PAGE`` so inspection tools can still
+    report statistics and scanned-PDF warnings on low-text documents.
+    """
     validate_pdf_bytes(pdf_bytes)
 
     extracted_pages: list[ExtractedPage] = []
     total_chars = 0
+    page_count = 0
 
     try:
         with pdfplumber.open(io.BytesIO(pdf_bytes)) as pdf:
@@ -188,6 +193,12 @@ def extract_pdf_pages(pdf_bytes: bytes) -> list[ExtractedPage]:
         ) from exc
 
     avg_chars = total_chars / max(page_count, 1)
+    return extracted_pages, avg_chars
+
+
+def extract_pdf_pages(pdf_bytes: bytes) -> list[ExtractedPage]:
+    """Extract per-page prose (excluding table regions) and structured tables from PDF bytes."""
+    extracted_pages, avg_chars = extract_raw_pdf_pages(pdf_bytes)
     if avg_chars < DOCUMENT_MIN_CHARS_PER_PAGE:
         raise DocumentExtractionError(
             "DOCUMENT_NO_TEXT",
