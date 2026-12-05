@@ -261,9 +261,9 @@ All API responses must strictly follow the standard envelope:
   - Factor weights sum to 100: Equity 40, Small-Cap 25, Concentration 20, Volatility 15.
   - Score bands: Conservative (0–33), Moderate (34–66), Aggressive (67–100).
   - Positions in the same scheme code are aggregated before evaluating single-fund concentration.
-  - Concentration step function: $\ge 70\%$ (20 pts), $\ge 50\%$ (15 pts), $\ge 35\%$ (10 pts), $\ge 20\%$ (5 pts), $< 20\%$ (0 pts).
-  - Sub-category volatility maps canonical SEBI/AMFI classes to points (2.0 to 15.0).
-  - Hybrid equity participation fractions are explicitly mapped (Aggressive Hybrid 0.70, Balanced Advantage 0.65, etc.).
+  - Concentration step function: $\ge 50\%$ (20 pts), $\ge 35\%$ (13 pts), $\ge 20\%$ (7 pts), $< 20\%$ (0 pts).
+  - Sub-category volatility maps canonical SEBI/AMFI classes to points (2 to 15).
+  - Hybrid equity participation fractions are explicitly mapped (Aggressive Hybrid 0.75, Balanced Advantage 0.50, Arbitrage 0.00, etc.).
 - **Goals & Projections**:
   - Fixed nominal return rate: 12.00% annual / 1.00% monthly ($r_m = 0.01$).
   - Period-start compounding (annuity due multiplier $M(n) = 1.01 \times \frac{1.01^n - 1}{0.01}$).

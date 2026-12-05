@@ -1,404 +1,129 @@
 # FolioPilot
 
-FolioPilot is a full-stack personal finance platform engineered specifically for Indian mutual fund investors.
+**FolioPilot** is a full-stack Indian Mutual Fund Portfolio Intelligence, Analytics, Grounded Document RAG, and Production-Ready Web Platform built for investor clarity. It tracks holdings deterministically through an append-only ledger, automates AMFI NAV ingestion and SIP execution, runs portfolio rebalancing, 4-factor risk scoring, goals, SIP/benchmark/TER/Monte Carlo insights, drift/SIP/goal alerts, and provides an AI assistant grounded over uploaded fund documents.
 
-This repository holds the Phase 0 foundational architecture upon which all future investment analysis, synchronization, portfolio tracking, and AI capabilities are built.
-
----
-
-## Prerequisites
-- **Docker & Docker Compose** (Docker Desktop with Compose v2)
-- **Python 3.12+** and **uv** (for local backend development)
-- **Node.js 20+** and **npm** (for local frontend development)
-- **Make** (optional, for convenience commands)
-
-> **Windows Note on `@next/swc-wasm-nodejs`**:
-> `@next/swc-wasm-nodejs` is pinned in `apps/web/package.json` under `optionalDependencies`. On Windows hosts, native SWC binaries (`@next/swc-win32-x64-msvc`) may fail to load in certain container mounts or Windows build environments; having the exact matching WASM fallback ensures Next.js compilation reliably falls back without breaking builds or container execution.
+> **Disclaimer:** FolioPilot is for informational and educational purposes only. It is not registered financial, tax, or investment advice.
 
 ---
 
-## Quickstart
+## Scope & Build Status
 
-### 1. Clone & Configure Environment
-```bash
-cp .env.example .env
+- **Implemented Phases**: **Phases 0–11 & 14** ([docs/ROADMAP.md](docs/ROADMAP.md), [docs/STATUS.md](docs/STATUS.md))
+- **Explicitly Excluded / Skipped by Decision**:
+  - **Phase 12** — CAS PDF Import
+  - **Phase 13** — Capital Gains & Tax Reporting
+  - **Fund Overlap Analysis** — left out of Phase 10
+- **Engineering Contract**: [CONVENTIONS.md](CONVENTIONS.md)
+
+---
+
+## Architecture Overview
+
+```mermaid
+flowchart TD
+    Browser["Browser / User"] --> Proxy["Caddy Reverse Proxy (Prod: :80/:443 single origin)"]
+    Proxy -- "/*" --> Web["Next.js 15 App Router (apps/web :3000)"]
+    Proxy -- "/api/*" --> API["FastAPI Backend (apps/api :8000, /api/v1)"]
+    API -- "AsyncPG / SQLAlchemy 2.0" --> DB[("PostgreSQL 16 + pgvector + pg_trgm")]
+    API -- "Rate Limit & Task Queue" --> Redis[("Redis 7 Broker & Cache")]
+    Beat["Celery Beat (7 schedules)"] --> Redis
+    Redis --> Worker["Celery Worker (12 tasks)"]
+    Worker --> DB
+    Worker -- "AMFI NAVAll.txt / mfapi.in" --> MarketFeeds["External Mutual Fund Feeds"]
 ```
-*(Review and customize any placeholder values in `.env` as needed)*
 
-### 2. Start Services via Docker Compose
-```bash
+### Core Platform Capabilities
+
+| Domain | Capabilities & Guarantees |
+| :--- | :--- |
+| **Auth & Security** | Memory-only 15m JWTs + `HttpOnly` rotating 7-day `fp_refresh` cookies (`Path=/api/v1/auth`, `SameSite=Lax`), `REFRESH_GRACE_SECONDS=10` multi-tab grace window, token family reuse revocation, Origin CSRF checks, structured log redaction |
+| **Mutual Fund Master & NAV** | Daily AMFI `NAVAll.txt` ingestion & `mfapi.in` historical backfill under Redis distributed locks, sanity floor checks, canonical `5` asset classes (`equity`, `debt`, `hybrid`, `gold`, `other`) & `47` sub-categories ([docs/classification.json](docs/classification.json)) |
+| **Portfolio Ledger & SIPs** | Append-only buy/sell ledger with weighted average cost, `FOR UPDATE` portfolio row locks preventing negative-unit overdrafts, monthly SIP schedules (`day_of_month` 1..28), step-up math, pauses/same-day pause cancel, managed-transaction ledger protection, and idempotent installment execution |
+| **Excel Imports** | Template `.xlsx` download (`GET /api/v1/imports/template`), in-memory openpyxl validation (`<= 2 MB`, `<= 5,000` rows), duplicate detection, skip-invalid commits, and batch undo |
+| **Valuation & XIRR** | Deterministic portfolio/fund valuation, unrealized & realized gains, closed-form/Brent XIRR (`> 30` days), historical value-series charts (`1M`/`6M`/`1Y`/`3Y`/`5Y`/`MAX`), and explicit `"as of"` timestamps |
+| **Rebalancing, Risk & Goals** | Class drift scoring (`drift = sum(|drift|) / 2`), ₹500 / 1.00% trade filters, saved run history, 4-factor risk score (`Equity 40 + Small-Cap 25 + Concentration 20 + Volatility 15`), and 12% nominal annuity-due goal projections |
+| **AI Assistant & Doc RAG** | Read-only `ToolRegistry` over deterministic engines, SSE streaming, numeric grounding check, structured natural-language goal parsing, PDF ingestion with table/prose chunking, FTS + `pgvector` hybrid retrieval, explicit refusal thresholds, offline `make doc-inspect` CLI, and `python -m app.evals ci` regression suite |
+| **Insights & Alerts** | SIP health & adherence streaks, cashflow-matched benchmark NAV replay, user-entered TER compounding cost drag, Monte Carlo goal probability, drift/SIP/goal alert rules with hysteresis & cooldown, daily-capped email delivery, and HMAC-signed SSRF-guarded webhooks |
+| **Production Readiness (Phase 14)** | Multi-stage non-root `api` and standalone `web` Docker images with `HEALTHCHECK`, Caddy reverse proxy (`deploy/caddy/Caddyfile`), `docker-compose.prod.yml` / `docker-compose.prod-local.yml`, `python -m app.cli check-config`, and `scripts/backup.sh` / `scripts/restore.sh` |
+
+---
+
+## Routes, API & Background Jobs
+
+- **Frontend Pages (`12` App Router pages under `apps/web/src/app`)**:
+  - `/` (`page.tsx`), `/login`, `/register`
+  - Authenticated: `/dashboard`, `/portfolios`, `/portfolios/[id]`, `/funds`, `/funds/[schemeCode]`, `/risk`, `/goals`, `/documents`, `/assistant`, `/alerts`
+- **Backend API (`16` domain router modules under `/api/v1`)**:
+  `health`, `auth`, `users`, `funds`, `nav`, `portfolios`, `sips`, `imports`, `valuation`, `rebalance`, `risk`, `goals`, `assistant`, `documents`, `insights`, `alerts`
+- **Database Schema (`12` Alembic migrations)**: `0001_initial_extensions` through `0012_alerts_tables`.
+- **Celery Tasks (`12` tasks, `7` periodic Beat schedules)**:
+  `ping`, `purge_expired_refresh_tokens`, `sync_amfi_nav`, `backfill_nav_history`, `execute_due_sip_installments`, `execute_pending_for_fund`, `purge_expired_import_previews`, `process_document`, `embed_document`, `purge_stale_document_uploads`, `evaluate_alerts`, `deliver_notification_delivery`.
+
+---
+
+## Getting Started (Local Development)
+
+### 1. Prerequisites
+- Docker Desktop / Docker Engine with Compose
+- Python 3.12 (`uv`) and Node.js 20+ for host-side checks
+- Windows Playwright cache configured on `D:\caches\playwright` (`PLAYWRIGHT_BROWSERS_PATH=D:\caches\playwright`) so `C:` is never filled by browser downloads
+
+### 2. Environment Templates
+Copy the checked-in templates without committing secret values:
+- Root stack environment: `.env.example` (see `.env.prod.example` for production server configuration with Caddy and secrets generation commands)
+- Frontend build-time API URL: `apps/web/.env.example` (`NEXT_PUBLIC_API_URL`)
+
+### 3. Boot Dev Stack & Run Migrations
+```powershell
 make up
-# or: docker compose up -d
-```
-
-### 3. Run Database Migrations
-```bash
 make migrate
-# or: docker compose exec api alembic upgrade head
+make smoke
 ```
-
-### 4. Access Services & Endpoints
-- **Frontend Web Application**: [http://localhost:3000](http://localhost:3000)
-  - `/login`: Investor sign in with client and server validation
-  - `/register`: New investor account registration with Argon2id hashing
-  - `/dashboard`: Protected investor dashboard featuring total net worth, realized & unrealized gains, overall XIRR, asset allocation donut chart, per-portfolio breakdown, top holdings table, and interactive value-over-time trend chart
-  - `/funds`: Mutual fund directory with debounced search, filters, and freshness status
-  - `/funds/[schemeCode]`: Fund detail view with interactive NAV history chart and track toggle
-  - `/portfolios`: Portfolio list view, create portfolio modal, and overview cards
-  - `/portfolios/[id]`: Portfolio detail view with target allocations editor, valuation summary, holdings table (NAV, value, gain, XIRR, badges), transaction ledger, and portfolio value-over-time chart
-  - `/goals`: Financial goals management with linked portfolios/SIPs, target dates, progress tracking, and natural-language AI goal drafting
-  - `/assistant`: AI investment assistant featuring real-time SSE streaming, collapsible tool execution chips, ungrounded number warning chips, usage tracking, and conversation management
-- **Backend API Endpoints**:
-  - `POST /api/v1/auth/register`: Create user account & initial refresh token family (201)
-  - `POST /api/v1/auth/login`: Authenticate credentials with timing protection (200)
-  - `POST /api/v1/auth/refresh`: Rotate token family with pessimistic row lock (200)
-  - `POST /api/v1/auth/logout`: Revoke active token family & clear cookie (200)
-  - `POST /api/v1/auth/logout-all`: Revoke all sessions across all devices for user (200)
-  - `GET /api/v1/users/me`: Return authenticated user profile (200)
-  - `GET /api/v1/funds/search`: Search mutual funds with trigram similarity, filters & 60 req/min rate limit (200)
-  - `GET /api/v1/funds/{scheme_code}`: Return fund master details and latest NAV (200)
-  - `GET /api/v1/funds/{scheme_code}/nav`: Return historical daily NAV timeseries for tracked fund (200)
-  - `POST /api/v1/funds/{scheme_code}/track`: Mark fund as tracked and enqueue background backfill (202)
-  - `GET /api/v1/nav/status`: Status of latest AMFI NAV ingestion and freshness indicator (200)
-  - `GET /api/v1/portfolios`: List portfolios belonging to authenticated user (200)
-  - `POST /api/v1/portfolios`: Create new portfolio (max 20 per user) (201)
-  - `GET /api/v1/portfolios/{id}`: Get portfolio detail with targets, derived positions, and summary metrics (200)
-  - `PUT /api/v1/portfolios/{id}`: Update portfolio name and description (200)
-  - `DELETE /api/v1/portfolios/{id}`: Delete portfolio and cascade its ledger (204)
-  - `PUT /api/v1/portfolios/{id}/targets`: Configure asset class target percentages (sum exactly 100.00%) (200)
-  - `GET /api/v1/portfolios/{id}/transactions`: List chronological transactions in ledger (200)
-  - `POST /api/v1/portfolios/{id}/transactions`: Record transaction with any-two-of-three derivation & oversell check (201)
-  - `PATCH /api/v1/portfolios/{id}/transactions/{txn_id}`: Update transaction (managed SIP transactions return 409) (200)
-  - `DELETE /api/v1/portfolios/{id}/transactions/{txn_id}`: Delete transaction with oversell validation under row lock (managed SIP transactions return 409) (204)
-  - `GET /api/v1/portfolios/{id}/sips`: List SIPs for portfolio with aggregated statistics (200)
-  - `POST /api/v1/portfolios/{id}/sips`: Create recurring SIP with monthly schedule and optional annual step-up (201)
-  - `POST /api/v1/portfolios/{id}/sips/preview`: Preview next 12 installments with step-up (200)
-  - `GET /api/v1/portfolios/{id}/sips/{sip_id}`: Get SIP details (200)
-  - `PATCH /api/v1/portfolios/{id}/sips/{sip_id}`: Update SIP amount, step-up, notes, or end date (200)
-  - `POST /api/v1/portfolios/{id}/sips/{sip_id}/pause`: Pause an active SIP (200)
-  - `POST /api/v1/portfolios/{id}/sips/{sip_id}/resume`: Resume a paused SIP (200)
-  - `POST /api/v1/portfolios/{id}/sips/{sip_id}/end`: End a SIP immediately (200)
-  - `DELETE /api/v1/portfolios/{id}/sips/{sip_id}`: Delete a SIP (ledger transactions preserved) (204)
-  - `GET /api/v1/portfolios/{id}/sips/{sip_id}/installments`: List installments with status filter & pagination (200)
-  - `POST /api/v1/portfolios/{id}/sips/{sip_id}/installments/{inst_id}/skip`: Skip installment and safely remove linked ledger buy (200)
-  - `GET /api/v1/portfolios/{id}/imports/template`: Download official Excel transactions template (.xlsx) (200)
-  - `POST /api/v1/portfolios/{id}/imports`: Upload Excel file (.xlsx) and create preview with multiset duplicate detection (201)
-  - `GET /api/v1/portfolios/{id}/imports`: List import history batches for portfolio (200)
-  - `GET /api/v1/portfolios/{id}/imports/{import_id}`: Get import batch summary status and metadata (200)
-  - `GET /api/v1/portfolios/{id}/imports/{import_id}/rows`: Paginated inspection of staged import rows with status filter (200)
-  - `POST /api/v1/portfolios/{id}/imports/{import_id}/commit`: Commit staged valid transactions to ledger under portfolio row lock (200)
-  - `POST /api/v1/portfolios/{id}/imports/{import_id}/undo`: Undo committed import batch and reverse applied transactions under portfolio row lock (200)
-  - `DELETE /api/v1/portfolios/{id}/imports/{import_id}`: Discard staged import preview (200)
-  - `GET /api/v1/portfolios/{id}/valuation`: Compute-on-read portfolio valuation, per-position gains, price source indicators, and XIRR (200)
-  - `GET /api/v1/valuation/summary`: Aggregated total value, unrealized/realized gains, and overall XIRR across all user portfolios (200)
-  - `GET /api/v1/portfolios/{id}/value-series`: Chronological valuation and cost basis timeseries with range filter (`1m`, `6m`, `1y`, `3y`, `5y`, `max`) capped at 400 points (200)
-  - `GET /api/v1/portfolios/{id}/rebalance`: Compute-on-read asset class rebalancing plan and drift score (200)
-  - `POST /api/v1/portfolios/{id}/rebalance-runs`: Snapshot and save rebalance run history (201)
-  - `GET /api/v1/portfolios/{id}/rebalance-runs`: List historical rebalance run snapshots (200)
-  - `GET /api/v1/portfolios/{id}/rebalance-runs/{run_id}`: Get historical rebalance run details (200)
-  - `DELETE /api/v1/portfolios/{id}/rebalance-runs/{run_id}`: Delete historical rebalance run (200)
-  - `GET /api/v1/portfolios/{id}/risk`: 4-factor portfolio risk scoring and component breakdown (200)
-  - `GET /api/v1/risk/summary`: Aggregated risk score and portfolio risk cards across all holdings (200)
-  - `GET /api/v1/goals`: List financial goals with linked portfolio & SIP future projections (200)
-  - `POST /api/v1/goals`: Create financial goal with linked items (201)
-  - `POST /api/v1/goals/preview`: Compute real-time goal projection and required SIP preview (200)
-  - `GET /api/v1/goals/{goal_id}`: Get financial goal detail and projection (200)
-  - `PATCH /api/v1/goals/{goal_id}` / `PUT /api/v1/goals/{goal_id}`: Update financial goal targets or linked items (200)
-  - `DELETE /api/v1/goals/{goal_id}`: Delete financial goal (200)
-  - `GET /api/v1/documents/status`: Embedding provider status, retrieval mode, and user library limits (200)
-  - `POST /api/v1/documents`: Upload a mutual fund PDF (`<= 10 MB`) for background extraction & embedding (202)
-  - `GET /api/v1/documents`: List uploaded documents for the authenticated user (200)
-  - `GET /api/v1/documents/{id}` / `DELETE /api/v1/documents/{id}`: Fetch metadata or delete document & cascaded chunks (200)
-  - `GET /api/v1/documents/{id}/chunks`: Paginated chunk inspector with optional page filter (200)
-  - `POST /api/v1/documents/{id}/embed`: Trigger or retry vector embeddings for a ready document (202)
-  - `POST /api/v1/documents/search`: Hybrid (FTS + pgvector) / keyword search returning ranked passages and refusal reasons (200)
-  - `GET /api/v1/health`: Lightweight liveness probe (200)
-  - `GET /api/v1/health/ready`: PostgreSQL & Redis readiness probe (200/503)
-  - `GET /docs`: Swagger OpenAPI documentation (development mode)
+- Web UI: `http://localhost:3000`
+- FastAPI & Swagger UI (`ENVIRONMENT=development`): `http://localhost:8000` / `http://localhost:8000/docs`
 
 ---
 
-## Architecture & Authentication Design
+## Makefile Command Reference
 
-```mermaid
-flowchart TD
-    Browser["Next.js Web Frontend (Port 3000)"]
-    API["FastAPI Backend (Port 8000)"]
-    DB[("PostgreSQL 16 + pgvector")]
-    Redis[("Redis 7 Broker & Cache")]
-    Worker["Celery Worker"]
-    Beat["Celery Beat Scheduler"]
-
-    Browser -- "Bearer Access Token (In-Memory) + HttpOnly fp_refresh Cookie" --> API
-    API -- "AsyncPG / SQLAlchemy 2.0" --> DB
-    API -- "Rate Limiting & Lock" --> Redis
-    Worker -- "Execute Background Tasks" --> DB
-    Beat -- "Daily 03:30 IST Expired Token Purge" --> Redis
-    Worker -- "Read Task Queue" --> Redis
-```
-
-### Authentication & Token Rotation Guarantees
-- **Memory-Only Access Tokens**: 15-minute JWTs are stored strictly in memory (`apps/web/src/lib/auth-token.ts`), never in `localStorage` or `sessionStorage`, mitigating XSS credential theft.
-- **HttpOnly Refresh Cookies**: 7-day opaque tokens delivered strictly via `fp_refresh` cookie (`Path=/api/v1/auth`, `SameSite=Lax`, `HttpOnly=True`).
-- **Token Family Rotation**: Every refresh rotates the token under a PostgreSQL pessimistic lock (`with_for_update()`).
-- **Grace Window Tradeoff**: When multiple tabs trigger token refresh simultaneously, requests arriving within `REFRESH_GRACE_SECONDS` (10s) receive a new access token without rotating the cookie, avoiding multi-tab logout races. Any token reuse outside the grace window triggers immediate revocation of the entire family (`REFRESH_TOKEN_REUSED`).
-- **CSRF & CORS Safety**: All cookie-authenticated endpoints verify the `Origin` header against explicit `CORS_ORIGINS`. Startup fails fast if `*` is present with credentials enabled.
-- **Sensitive Log Redaction**: Structlog processor automatically redacts passwords, tokens, cookies, and secrets.
-
----
-
-## Testing & Quality Gates
-
-### Test Isolation Safety Gate
-All integration tests run against isolated databases:
-- **PostgreSQL**: Must connect to a test database ending in `_test` (`foliopilot_test`). The test runner automatically provisions `foliopilot_test` and refuses execution if pointing to any database not ending in `_test`.
-- **Redis**: Must connect to database index `1` (`redis://.../1`). Only database index 1 is ever flushed during tests.
-
-### Running Test Suites
-```bash
-# Backend unit tests (runs without Docker)
-apps/api/.venv/Scripts/python -m pytest apps/api/tests/unit
-
-# Backend integration tests (requires Docker PostgreSQL & Redis)
-apps/api/.venv/Scripts/python -m pytest apps/api/tests/integration
-
-# Frontend tests (Vitest)
-npm --prefix apps/web test
-
-# Static type and style checks
-apps/api/.venv/Scripts/ruff check apps/api
-apps/api/.venv/Scripts/ruff format --check apps/api
-apps/api/.venv/Scripts/mypy --config-file apps/api/pyproject.toml apps/api/app apps/api/tests/unit
-npm --prefix apps/web run lint
-npm --prefix apps/web run typecheck
-npm --prefix apps/web run build
-```
-
----
-
-## Makefile Targets
-
-| Target | Description |
+| Command | Purpose |
 |---|---|
-| `make up` | Start all Docker services (DB, Redis, API, Worker, Beat, Web) |
-| `make down` | Stop and tear down all Docker containers |
-| `make logs` | Tail logs across all running containers |
-| `make migrate` | Run pending Alembic migrations on the PostgreSQL database |
-| `make makemigration m="name"` | Autogenerate a new Alembic migration |
-| `make test` | Run test suites across both API (pytest) and Web (vitest) |
-| `make test-api` | Run backend tests using pytest |
-| `make test-web` | Run frontend tests using vitest |
-| `make lint` | Run Ruff linter on backend and ESLint on frontend |
-| `make format` | Format backend with Ruff and frontend with Prettier |
-| `make typecheck` | Run mypy strict on backend and TypeScript compiler on web |
-| `make shell-api` | Open a bash shell in the running API container |
-| `make psql` | Open a PostgreSQL shell connected to the database |
-| `make sync-nav` | Trigger one-off AMFI NAV sync from terminal |
-| `make backfill-nav CODE=<scheme_code>` | Trigger historical NAV backfill for a scheme from mfapi.in |
-| `make rebuild-web` | Rebuild web container and renew anonymous node_modules volume |
-| `make rebuild-python` | Rebuild api, worker & beat containers and renew .venv volume |
-| `make embed-pending` | Compute vector embeddings for all ready chunks missing vectors |
-| `make reembed` | Clear all vector embeddings and re-embed every ready document with the active model |
-| `make smoke` | Run health and route smoke checks across web and api services (PowerShell-only script `scripts/smoke.ps1` for local dev; not run in Linux CI) |
-| `make contract` | Generate backend contract JSON fixtures for frontend tests |
-| `make e2e` | Run Playwright end-to-end tests against running stack (PowerShell/Windows) |
-| `make eval-fixtures` | Generate synthetic Phase 9 evaluation PDF fixtures (`apps/api/evals/fixtures/`) |
-| `make eval-seed` | Validate eval datasets and recreate/seed the isolated `foliopilot_eval` database |
-| `make eval-retrieval` | Run deterministic retrieval suite (`keyword_only`, `hybrid_fake`, and `hybrid_real` if configured) |
-| `make eval-tools` | Run deterministic 16-tool verification suite over `foliopilot_eval` |
-| `make eval-selftest` | Run 10 scripted agents through `run_assistant_turn` to prove harness catches failures |
-| `make eval-calibrate` | Sweep retrieval refusal thresholds and print recommended cutoffs without modifying settings |
-| `make eval-baseline` | Generate committed `apps/api/evals/baseline.json` from deterministic suites (manual reviewed step) |
-| `make eval-ci` | Run deterministic eval suites and fail if dataset hash changed or metrics regressed |
-| `make eval-agent` | Run LIVE assistant evaluation (requires `LLM_PROVIDER=openai_compat`; token-capped) |
-| `make eval-judge-calibration` | Run LIVE LLM judge agreement check against 24 labelled items |
-| `make eval-compare A=... B=...` | Compare two saved evaluation result JSON files with 95% Wilson intervals |
-
-### Contract Testing & Real-Browser E2E Testing
-
-- **Contract Fixtures (`make contract`)**:
-  Generates verified API response fixtures from real test service calls into `apps/web/src/test/fixtures/contract/*.json`. Frontend tests and Zod schemas validate against these committed fixtures, preventing API-client contract drift.
-
-- **Playwright E2E (`make e2e`)**:
-  Executes browser integration flows in headless Chromium against `http://localhost:3000`.
-  > **DISK RULE (Critical)**: Browser binaries must NEVER be installed to the `C:` drive. Set `PLAYWRIGHT_BROWSERS_PATH` to `D:\caches\playwright`:
-  > ```powershell
-  > $env:PLAYWRIGHT_BROWSERS_PATH = "D:\caches\playwright"
-  > npx playwright install chromium
-  > npm --prefix apps/web run e2e
-  > ```
-  > Evidence artifacts (screenshots and test report) are output to `E:\USER\Projects\_evidence\e2e`.
-
-
-### Dependencies Changed?
-If dependencies changed in `package.json` or `uv.lock`, run:
-- **Frontend**: `make rebuild-web` (or `docker compose up -d --build --no-deps -V web`)
-- **Backend**: `make rebuild-python` (or `docker compose up -d --build --no-deps -V api worker beat`)
-
-Both container environments also include entrypoint lock-hash guards that detect package changes and sync dependencies automatically on startup.
+| `make up` / `make down` / `make logs` | Start, stop (preserving volumes), or tail logs for dev containers |
+| `make migrate` / `make makemigration m="name"` | Apply Alembic migrations or autogenerate a revision |
+| `make test` / `make test-api` / `make test-web` | Run backend pytest and frontend Vitest suites |
+| `make lint` / `make format` / `make typecheck` | Run Ruff + ESLint, formatting, and `mypy --strict` + `tsc --noEmit` |
+| `make contract` | Regenerate OpenAPI contract fixtures & run frontend Zod contract tests |
+| `make e2e` | Run Playwright browser tests against `http://localhost:3000` |
+| `make smoke` | Run local stack readiness and health checks (`scripts/smoke.ps1`) |
+| `make sync-nav` / `make backfill-nav CODE=<code>` / `make reclassify` | Manually trigger AMFI sync, scheme NAV backfill, or fund classification |
+| `make rebuild-web` / `make rebuild-python` | Rebuild containers and refresh anonymous dependency volumes |
+| `make run-sips` / `make import-fixtures` / `make doc-fixtures` / `make seed-demo-docs` | Trigger SIP catch-up or regenerate deterministic Excel/PDF fixtures |
+| `make embed-pending` / `make reembed` | Embed chunks missing vectors or re-embed all ready documents |
+| `make doc-inspect FILE=<path>` | Inspect local PDF extraction & chunking offline (`apps/api/evals/local-docs/`) |
+| `make eval-seed` / `eval-retrieval` / `eval-tools` / `eval-selftest` / `eval-calibrate` / `eval-ci` | Deterministic RAG, tool, self-test, threshold calibration, and CI eval gates |
+| `make eval-agent` / `eval-judge-calibration` / `eval-compare A=... B=...` | Live LLM evals (`openai_compat`), judge calibration, and scorecard comparison |
+| `make prod-check` | Validate production settings rules via `python -m app.cli check-config` |
+| `make prod-test` | Build & test throwaway local production Compose stack (`-p foliopilot-prodtest`) |
+| `make backup-restore-test` | Verify PostgreSQL backup + clean-DB restore row parity in `foliopilot-prodtest` |
+| `make final-check` | Run the full end-to-end verification suite (`scripts/final-check.ps1`) |
 
 ---
 
-## Project Structure
+## Testing Isolation & Safety Rules
 
-```
-.
-├── apps/
-│   ├── api/                  # FastAPI backend service
-│   │   ├── app/
-│   │   │   ├── main.py       # Application factory, middleware & routing
-│   │   │   ├── core/         # Config, logging, error handling, DB & Redis
-│   │   │   ├── api/          # HTTP routers (v1 prefix)
-│   │   │   ├── models/       # SQLAlchemy 2.0 models & Base
-│   │   │   ├── schemas/      # Pydantic schemas & response envelopes
-│   │   │   ├── services/     # Pure business logic
-│   │   │   ├── workers/      # Celery worker application & tasks
-│   │   │   └── ai/           # AI & RAG tooling (reserved for later phases)
-│   │   ├── alembic/          # Database migrations & env.py
-│   │   ├── tests/            # Unit & integration test suites
-│   │   ├── pyproject.toml    # Dependency & tool configurations
-│   │   └── Dockerfile        # Multi-stage production container
-│   └── web/                  # Next.js App Router frontend
-│       ├── src/
-│       │   ├── app/          # App Router layouts & pages
-│       │   ├── components/   # UI components (shadcn/ui style) & providers
-│       │   └── lib/          # Typed API client, TanStack Query, utils
-│       └── Dockerfile        # Web container
-├── docker-compose.yml        # Local multi-service infrastructure
-├── Makefile                  # Developer workflow commands
-├── .pre-commit-config.yaml   # Pre-commit hooks
-├── .github/workflows/ci.yml  # GitHub Actions CI pipeline
-├── .env.example              # Environment template
-├── CONVENTIONS.md            # Architecture & engineering contract
-└── README.md
-```
-
----
-
-## Mutual Fund Master & NAV Ingestion (Phase 2)
-
-```mermaid
-flowchart TD
-    AMFI["AMFI NAVAll.txt (Daily Portal)"]
-    MFAPI["mfapi.in (Historical API)"]
-    Beat["Celery Beat (21:30 & 06:00 IST)"]
-    Worker["Celery Worker Tasks"]
-    Lock[("Redis Distributed Lock")]
-    DB[("PostgreSQL 16")]
-
-    Beat -- "sync_amfi_nav" --> Worker
-    Worker -- "Acquire lock:sync_amfi_nav" --> Lock
-    Worker -- "Fetch & Stream Parse" --> AMFI
-    Worker -- "Batch Upsert (500/chunk)" --> DB
-    Worker -- "Record Status" --> DB
-
-    User["Investor / UI"] -- "POST /funds/{code}/track" --> Worker
-    Worker -- "Fetch Scheme Timeseries" --> MFAPI
-    Worker -- "Upsert nav_history" --> DB
-```
-
-### Ingestion & Data Architecture
-- **Master Data**: Fetched daily from AMFI portal (`NAVAll.txt`). Parses ~15,000 active Indian mutual fund schemes across all AMCs.
-- **Classification Engine**: Deterministic classification into `asset_class` (`equity`, `debt`, `hybrid`, `commodity`, `solution_oriented`, `other`) and `sub_category`, with rule-based heuristics for Index Funds, ETFs, and Gold.
-- **Distributed Concurrency Guard**: Redis-backed distributed lock with Lua script owner verification prevents overlapping ingestion jobs.
-- **Sanity Protection**: Aborts ingestion without mutating the database if parsed records < 5,000 or < 70% of previously active schemes, protecting against truncated feeds or upstream HTML errors.
-- **Historical Backfill**: Historical daily NAV data is fetched on-demand from `mfapi.in` strictly for tracked schemes (`funds.is_tracked = True`) with a 1-second polite rate limit.
-- **Periodic Schedules**:
-  - `sync-amfi-nav-evening`: Runs daily at 21:30 IST (`16:00 UTC`), after AMC cutoffs.
-  - `sync-amfi-nav-morning`: Runs daily at 06:00 IST (`00:30 UTC`), catching late-reporting funds.
-
----
-
-## Systematic Investment Plans (SIPs) & Execution Engine (Phase 3B)
-
-```mermaid
-flowchart TD
-    SipRule["SIP Rule (Amount, Day 1..28, Step-Up %)"]
-    Beat["Celery Beat (22:15 & 06:30 IST)"]
-    Worker["Celery Worker Tasks"]
-    Executor["SipExecutor Engine"]
-    Ledger[("Portfolio Ledger (transactions)")]
-
-    Beat -- "execute_due_sip_installments" --> Worker
-    Worker -- "Acquire Distributed Lock" --> Executor
-    Executor -- "Generate Due Installments" --> Executor
-    Executor -- "Resolve NAV (Latest Preceding Trading Day)" --> Executor
-    Executor -- "Execute Under Portfolio Row Lock" --> Ledger
-    Ledger -- "Created BUY Transaction (sip_installment_id)" --> Ledger
-```
-
-### SIP Architecture Highlights
-- **Recurrence & Step-Up**: Monthly recurrence on `day_of_month` (1..28, eliminating leap-year/month-end edge cases) with compound annual step-up percentage.
-- **Pessimistic Locking & Idempotency**: Each installment executes in an isolated transaction acquiring portfolio and installment row locks (`FOR UPDATE`), preventing concurrent duplicate buys.
-- **Execution Triggers & CLI**:
-  - `make run-sips`: Executes an immediate pass of installment generation and execution.
-  - Periodic execution runs daily via Celery beat at 22:15 IST (`16:45 UTC`) and 06:30 IST (`01:00 UTC`).
-  - Automatic trigger hook enqueues fund execution whenever historical NAV backfill completes or when a new SIP is created.
-- **Managed Transaction Protection**: Ledger transactions spawned by SIPs are protected against direct edits or deletions (`HTTP 409 TRANSACTION_MANAGED_BY_SIP`).
-- **Skip Semantics**: Installments can be skipped safely. Skipping an executed installment deletes its linked ledger buy under the portfolio row lock, enforcing that subsequent sells do not become inconsistent (`LEDGER_INCONSISTENT`).
-
-
----
-
-## Excel Transaction Imports (Phase 4)
-
-```mermaid
-flowchart TD
-    User["Investor / UI"]
-    Upload["Upload .xlsx"]
-    ASGI["ImportUploadSizeLimitMiddleware (2 MB Cap)"]
-    Inspect["File Packaging & Defusedxml Security"]
-    Normalize["Row Normalization & Derivations"]
-    Planner["Multiset Duplicate Planner"]
-    Staging[("Import Staging Tables (24h TTL)")]
-    Commit["Commit Under Portfolio Row Lock"]
-    Ledger[("Portfolio Ledger")]
-
-    User -- "POST /imports" --> Upload
-    Upload --> ASGI
-    ASGI --> Inspect
-    Inspect --> Normalize
-    Normalize --> Planner
-    Planner --> Staging
-    User -- "POST /imports/{id}/commit" --> Commit
-    Commit -- "apply_transactions" --> Ledger
-```
-
-### Import Architecture Highlights
-- **Pre-upload Size Limiting**: `ImportUploadSizeLimitMiddleware` counts raw incoming stream bytes at the ASGI level and aborts oversized requests (> 2 MB) with `413 IMPORT_FILE_TOO_LARGE` before multipart parsing or disk spooling occurs.
-- **Multiset Duplicate Detection**: Prevents accidental re-import without breaking intentional repeated investments. For $n$ ledger matches and $m$ batch entries, exactly $\min(n, m)$ entries are flagged as duplicate (`DUPLICATE_IN_LEDGER`), and $\max(0, m - n)$ are imported.
-- **Row-Locked Atomic Commit & Undo**: Preview commits and undo operations acquire an exclusive row lock on the portfolio (`SELECT FOR UPDATE FROM portfolios WHERE id = ...`).
-- **Fixture Generation**: Run `make import-fixtures` (`python scripts/generate_import_fixtures.py`) to generate test fixtures and `expected.json`.
-- **File Limits**:
-  - Max file size: 2 MB (`IMPORT_MAX_FILE_BYTES`)
-  - Max uncompressed size: 20 MB (`IMPORT_MAX_UNCOMPRESSED_BYTES`)
-  - Max zip entries: 100 (`IMPORT_MAX_ZIP_ENTRIES`)
-  - Max data rows: 5,000 (`IMPORT_MAX_ROWS`)
-  - Preview TTL: 24 hours (purged daily at 04:00 IST / 22:30 UTC)
-
-
-
----
-
-## Roadmap
-
-- **Phase 0**: Architecture foundation & conventions (Completed)
-- **Phase 1**: Authentication (JWT with refresh rotation, reuse detection, rate limiting) (Completed)
-- **Phase 2**: AMFI Mutual Fund Master & NAV synchronization (Completed)
-- **Phase 3**: Portfolios, SIPs & transaction ledger (Next)
-- **Phase 4**: Statement imports (Excel & Consolidated Account Statement / CAS PDF)
-- **Phase 5**: Valuation engine (XIRR) & capital gains tax calculation
-- **Phase 6**: Rebalancing, risk profiling & Monte Carlo goal simulation
-- **Phase 7**: Investor alerts & notifications
-- **Phase 8**: AI investment assistant & factsheet RAG (pgvector)
-- **Phase 9**: Evaluation harness & system verification (Built)
-- **Phase 10**: SIP health, benchmark comparison, user-entered cost drag & Monte Carlo goal probability (Built) — see [docs/insights.md](docs/insights.md)
-- **Phase 11**: Scheduled alerts (`DRIFT_ABOVE`, `SIP_DELAYED`, `GOAL_OFF_TRACK`), in-app notifications, signed webhooks & account-only email delivery (Built) — see [docs/alerts.md](docs/alerts.md)
-- **Phase 14**: Production Docker images, Caddy HTTPS compose stack, `check-config`, backups & CI/CD deployment workflows (Built; deployment not performed) — see [docs/deploy.md](docs/deploy.md)
-
----
-
-## Production Deployment
-
-Production manifests (`docker-compose.prod.yml`, `docker-compose.prod-local.yml`, `deploy/caddy/Caddyfile`, `.env.prod.example`), `python -m app.cli check-config`, backup/restore scripts (`scripts/backup.sh`, `scripts/restore.sh`), CI/CD workflows (`.github/workflows/ci.yml`, `.github/workflows/deploy.yml`), and local prod-stack verification (`make prod-test`, `make backup-restore-test`) are documented in [docs/deploy.md](docs/deploy.md).
-
+- **Database & Redis Isolation**: Integration tests refuse to run unless pointed to a PostgreSQL database ending in `_test` (`foliopilot_test`) and Redis DB index `1`. Evaluations use the isolated `foliopilot_eval` database.
+- **Volume Protection**: Never run `docker compose down -v`, `docker volume prune`, or `docker image prune -a` against the dev project; `-v` teardown is restricted exclusively to the throwaway `foliopilot-prodtest` project.
+- **Topic Documentation**:
+  - [docs/classification.md](docs/classification.md) — AMFI classification rules & canonical taxonomy
+  - [docs/sips.md](docs/sips.md) — SIP schedule, pause, step-up & installment math
+  - [docs/imports.md](docs/imports.md) — Excel import pipeline & batch undo
+  - [docs/valuation.md](docs/valuation.md) — Average cost, XIRR & time series
+  - [docs/rebalancing.md](docs/rebalancing.md) — Asset class drift & suggestions
+  - [docs/risk.md](docs/risk.md) — 4-factor portfolio risk model
+  - [docs/goals.md](docs/goals.md) — 12% projection & linked valuation rules
+  - [docs/assistant.md](docs/assistant.md) — AI assistant loop, read-only tools & grounding
+  - [docs/rag.md](docs/rag.md) — Document ingestion, hybrid search, citations & `doc-inspect`
+  - [docs/evals.md](docs/evals.md) — Deterministic & live evaluation harness
+  - [docs/insights.md](docs/insights.md) — SIP health, benchmark replay, cost drag & Monte Carlo
+  - [docs/alerts.md](docs/alerts.md) — Alert rules, hysteresis, email & SSRF-guarded webhooks
+  - [docs/deploy.md](docs/deploy.md) — Production Compose, Caddy TLS proxy, secrets & backups

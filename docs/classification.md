@@ -4,14 +4,14 @@
 FolioPilot classifies mutual funds and ETFs imported from AMFI's master feed into canonical asset classes and subcategories. This taxonomy powers asset allocation tracking, portfolio rebalancing, and fund discovery.
 
 ## Canonical Classifications
-Every classified fund maps to a canonical `(asset_class, sub_category)` tuple defined in `CANONICAL_CLASSIFICATIONS`:
+Every classified fund maps to a canonical `(asset_class, sub_category)` tuple defined in `docs/classification.json` (and mirrored identically in `apps/api/docs/classification.json`, `CANONICAL_CLASSIFICATIONS`):
 
 ### Asset Classes
-- **equity**: `large-cap`, `mid-cap`, `small-cap`, `large-and-mid-cap`, `multi-cap`, `flexi-cap`, `focused`, `value-contra`, `elss`, `dividend-yield`, `sectoral-thematic`, `index`, `equity-etf`, `international`
-- **debt**: `overnight`, `liquid`, `ultra-short`, `low-duration`, `money-market`, `short-duration`, `medium-duration`, `medium-to-long`, `long-duration`, `dynamic-bond`, `corporate-bond`, `credit-risk`, `banking-psu`, `gilt`, `gilt-10yr`, `floater`, `index-debt`, `debt-etf`
-- **hybrid**: `conservative-hybrid`, `balanced-hybrid`, `aggressive-hybrid`, `dynamic-asset-allocation`, `multi-asset`, `arbitrage`, `equity-savings`
-- **gold**: `gold-etf`, `gold-fof`
-- **other**: `fof-overseas`, `fof-domestic`, `silver`, `other-etf`, `unknown`
+- **equity**: `large-cap`, `mid-cap`, `small-cap`, `large-and-mid-cap`, `multi-cap`, `flexi-cap`, `focused`, `value`, `contra`, `elss`, `dividend-yield`, `sectoral`, `thematic`, `sectoral-thematic`, `index`, `international`, `growth`
+- **debt**: `overnight`, `liquid`, `ultra-short-duration`, `ultra-short-term`, `ultra-short-to-short-term`, `low-duration`, `money-market`, `short-duration`, `short-term`, `medium-duration`, `medium-term`, `medium-to-long-duration`, `medium-to-long-term`, `long-duration`, `long-term`, `dynamic-bond`, `dynamic-term`, `corporate-bond`, `credit-risk`, `banking-and-psu`, `gilt`, `10-year-gilt`, `floater`, `index-debt`, `income`, `interval-income`, `fixed-term-plan`, `sectoral`, `other-debt`
+- **hybrid**: `conservative-hybrid`, `balanced-hybrid`, `aggressive-hybrid`, `balanced-advantage`, `multi-asset-allocation`, `arbitrage`, `equity-savings`, `index-hybrid`
+- **gold**: `gold-etf`
+- **other**: `fof`, `solution-oriented`, `silver`, `silver-etf`, `life-cycle`, `unknown`
 
 ## Ambiguous Category Resolution Rules
 For ambiguous AMFI categories (`Other Schemes - Index Funds`, `Other Schemes - Other ETFs`, `Other Schemes - FoF Overseas`, etc.), a strict 4-level precedence is applied to scheme names:

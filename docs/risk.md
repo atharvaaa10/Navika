@@ -21,13 +21,11 @@ Measures the proportion of portfolio assets invested in equities, including the 
 - Effective equity fraction $f_{\text{equity}}$:
   - Pure equity funds: 1.0
   - Pure debt / gold / others: 0.0
-  - Aggressive Hybrid: 0.70
-  - Balanced Advantage / Dynamic Asset Allocation: 0.65
-  - Multi Asset Allocation: 0.50
-  - Balanced Hybrid: 0.50
+  - Aggressive Hybrid: 0.75
+  - Balanced Advantage / Balanced Hybrid / Multi Asset Allocation / Index Hybrid: 0.50
   - Equity Savings: 0.35
   - Conservative Hybrid: 0.20
-  - Arbitrage: 0.10
+  - Arbitrage: 0.00
 - Calculation:
   $$\text{effective\_equity\_value} = \sum_i \text{value}_i \times f_{\text{equity}, i}$$
   $$\text{equity\_share\_pct} = \left(\frac{\text{effective\_equity\_value}}{\text{total\_value}}\right) \times 100$$
@@ -44,31 +42,23 @@ Measures exposure to high-volatility small-cap equities.
 Identifies concentration risk in the largest single fund holding.
 - Holding share: $\text{largest\_share\_pct} = \max_i (\text{value}_i / \text{total\_value}) \times 100$
 - Step function bands (`CONCENTRATION_BANDS`):
-  - $\ge 70.00\%$: 20.00 points
-  - $\ge 50.00\%$: 15.00 points
-  - $\ge 35.00\%$: 10.00 points
-  - $\ge 20.00\%$: 5.00 points
-  - $< 20.00\%$: 0.00 points
+  - $\ge 50.00\%$: 20 points
+  - $\ge 35.00\%$: 13 points
+  - $\ge 20.00\%$: 7 points
+  - $< 20.00\%$: 0 points
 
 ### Factor 4: Category Volatility (Max 15 points)
-Applies canonical SEBI/AMFI mutual fund sub-category risk points (2 to 15 points):
-- Liquid / Overnight debt: 2.0
-- Ultra short / Money market debt: 3.0
-- Short duration / Corporate bond / Banking & PSU: 4.0
-- Medium duration: 5.0
-- Gilt / Long duration: 6.0
-- Conservative Hybrid: 6.0
-- Arbitrage: 4.0
-- Equity Savings: 7.0
-- Multi Asset Allocation: 9.0
-- Balanced Advantage: 9.5
-- Aggressive Hybrid: 11.0
-- Large-cap / Large & Mid-cap: 12.0
-- Flexi-cap / Multi-cap: 12.5
-- Mid-cap: 13.5
-- Small-cap: 14.5
-- Sectoral / Thematic: 15.0
-- Gold ETF: 8.0
+Applies canonical SEBI/AMFI mutual fund sub-category risk points (2 to 15 points; see `app/services/risk_mapping.py` and `docs/classification.json`):
+- Debt (all canonical debt sub-categories): 2
+- Gold ETF (`gold/gold-etf`): 3
+- Arbitrage / Conservative Hybrid: 4
+- Large-cap / Equity Savings / Other (`fof`, `life-cycle`, `silver`, `silver-etf`, `solution-oriented`, `unknown`): 5
+- Equity Index / Balanced Advantage / Balanced Hybrid / Multi-Asset Allocation / Index Hybrid: 6
+- Flexi-cap / Large & Mid-cap / ELSS / Value / Contra / Dividend Yield / Growth / Aggressive Hybrid: 8
+- Multi-cap / Focused / International: 9
+- Mid-cap: 10
+- Sectoral / Thematic (`sectoral`, `thematic`, `sectoral-thematic`): 13
+- Small-cap: 15
 
 - Value-weighted calculation:
   $$\text{score}_{\text{volatility}} = \sum_i \left(\frac{\text{value}_i}{\text{total\_value}}\right) \times \text{points}_i$$

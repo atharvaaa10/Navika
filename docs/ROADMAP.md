@@ -92,21 +92,21 @@ Key flows:
 | # | Phase | Status |
 | --- | --- | --- |
 | 0 | Foundation: repo, Docker Compose, API/web skeletons, CI | Done |
-| 1 | Auth: rotation, reuse detection, grace window, rate limits | Done; browser-checked by owner |
-| 2 | AMFI fund master, NAV sync, fund search | Done; classification query check still to be reviewed |
-| 3A | Portfolios, targets, transaction ledger, derived positions | Built; owner to run verify scripts, then push |
+| 1 | Auth: rotation, reuse detection, grace window, rate limits | Done |
+| 2 | AMFI fund master, NAV sync, fund search | Done |
+| 3A | Portfolios, targets, transaction ledger, derived positions | Done |
 | 3B | SIPs: schedule, pauses, step-up, automatic installments | Done |
-| 4 | Excel import of transactions | Built; owner to run verify-phase4 |
-| 5 | Valuation, XIRR, dashboard | Built; owner to run verify-phase5 |
-| 6 | Rebalancing, risk score, goals, history | Built; owner to run verify-phase6 |
-| 7 | AI: tool-calling assistant | Built; owner to run verify-phase7 |
-| 8 | AI: RAG over factsheets with citations | Built |
-| 9 | AI: evaluation harness | Built |
-| 10 | SIP health, benchmark comparison, cost drag, Monte Carlo goals | Built |
-| 11 | Alerts | Planned |
+| 4 | Excel import of transactions | Done |
+| 5 | Valuation, XIRR, dashboard | Done |
+| 6 | Rebalancing, risk score, goals, history | Done |
+| 7 | AI: tool-calling assistant | Done |
+| 8 | AI: RAG over factsheets with citations | Done |
+| 9 | AI: evaluation harness | Done |
+| 10 | SIP health, benchmark comparison, cost drag, Monte Carlo goals | Done (fund overlap excluded by decision) |
+| 11 | Alerts | Done |
 | 12 | CAS PDF import | Planned |
 | 13 | Capital gains and tax | Planned (riskiest, may be cut) |
-| 14 | AWS deployment | Planned |
+| 14 | AWS deployment | Done (containers, Caddy proxy, config-check & backup/restore verified locally; cloud deployment not executed) |
 
 Update this table at the end of every phase.
 
@@ -167,8 +167,11 @@ Update this table at the end of every phase.
 
 ## 13. Known gaps and debt
 
-- GitHub Actions has not run yet. First push may need fixes (services, Windows-only workarounds).
-- Phase 3A evidence has not been reproduced by the owner. Fund classification results have not been reviewed against the expected list.
-- About 29 legacy funds with an empty AMFI category remain `other/unknown` by design.
+- Phases 12 (CAS PDF import) and 13 (capital gains and tax), plus fund overlap in Phase 10, are skipped by project decision.
+- Live cloud deployment (AWS/Terraform), S3 offsite backups, remote paid LLM endpoints, and live external SMTP servers were not executed against external accounts locally (fake/test doubles and local Caddy prod-test stack verified instead).
+- `scripts/mutation-check-sip.ps1` reports `cannot self-assert` on removing `SipRepository.get_installment_for_update` alone because defense-in-depth locks (`PortfolioRepository.get_for_update`, `TransactionService` portfolio lock) and DB unique constraint `uq_transactions_sip_installment_id` still prevent duplicate execution.
+- `npm --prefix apps/web audit --omit=dev` reports 3 advisories (`postcss` / `zod`) whose fixes require breaking major upgrades (`next@16.5.0`, `zod@4.6.7`); backend `pip-audit` reports `0` known vulnerabilities.
+- `29` legacy/ambiguous AMFI schemes remain `other/unknown` by design where AMFI category and scheme name provide no recognizable pattern.
 - Some NAV history lags AMFI by a day. Backfill writes the AMFI latest NAV so history and "latest" agree.
-- No password reset, email verification, MFA or session list (needs email infrastructure).
+- No password reset, email verification, MFA or session list (reserved beyond initial MVP auth scope).
+- Full module-by-module audit and verification map are maintained in [docs/STATUS.md](STATUS.md).
