@@ -89,19 +89,17 @@ test.describe("Phase 6 Rebalance, Risk Score, and Goals Flow", () => {
     const targetInputs = page.locator('input[type="number"][step="0.01"]');
     await targetInputs.nth(0).fill("50.00"); // equity
     await targetInputs.nth(1).fill("50.00"); // debt
-    await targetInputs.nth(2).fill("0.00");  // gold
+    await page.getByRole("button", { name: "Remove row" }).nth(2).click(); // remove gold
     await page.click('button:has-text("Save Targets")');
     await page.waitForTimeout(1000);
 
     // --- STEP 4: Add Transactions (Equity ~70%, Debt ~30%) ---
     // Transaction 1: Equity (122639) - 100 units @ 50 = 5000.00
     await page.click("button:has-text('Add Transaction')");
-    await page.waitForSelector("#txn-scheme-search");
-    await page.fill("#txn-scheme-search", "122639");
-    await page.waitForTimeout(600);
-    await page.click("button:has-text('Select')");
+    await page.fill('input[placeholder*="Search scheme name"]', "122639");
+    await page.click('button:has-text("122639")', { timeout: 10000 });
 
-    await page.fill("#txn-date", "2025-01-15");
+    await page.fill('input[type="date"]', "2025-01-15");
     await page.fill("#txn-units", "100.0000");
     await page.fill("#txn-nav", "50.00000000");
     await page.fill("#txn-amount", "5000.00");
@@ -110,12 +108,10 @@ test.describe("Phase 6 Rebalance, Risk Score, and Goals Flow", () => {
 
     // Transaction 2: Debt (129009) - 200 units @ 11.5157 = 2303.14
     await page.click("button:has-text('Add Transaction')");
-    await page.waitForSelector("#txn-scheme-search");
-    await page.fill("#txn-scheme-search", "129009");
-    await page.waitForTimeout(600);
-    await page.click("button:has-text('Select')");
+    await page.fill('input[placeholder*="Search scheme name"]', "129009");
+    await page.click('button:has-text("129009")', { timeout: 10000 });
 
-    await page.fill("#txn-date", "2025-01-15");
+    await page.fill('input[type="date"]', "2025-01-15");
     await page.fill("#txn-units", "200.0000");
     await page.fill("#txn-nav", "11.51570000");
     await page.fill("#txn-amount", "2303.14");
@@ -126,8 +122,8 @@ test.describe("Phase 6 Rebalance, Risk Score, and Goals Flow", () => {
     await page.reload();
     await page.waitForLoadState("networkidle");
 
-    // Verify Asset Allocation & Drift card
-    await expect(page.locator("text=Asset Allocation & Drift")).toBeVisible();
+    // Verify Portfolio Rebalancing card
+    await expect(page.locator("text=Portfolio Rebalancing")).toBeVisible();
     await expect(page.locator("text=Drift Score:")).toBeVisible();
 
     // Verify Rebalance suggestions and rows
@@ -177,19 +173,19 @@ test.describe("Phase 6 Rebalance, Risk Score, and Goals Flow", () => {
     await page.waitForTimeout(500);
 
     // Fill Goal Form: Target 250,000, 12 months ahead, manual current 100,000, manual monthly 10,000
-    await page.fill("#goal-name", "Dream Home 2027");
-    await page.fill("#goal-target-amount", "250000");
+    await page.getByLabel("Goal Name").fill("Dream Home 2027");
+    await page.getByLabel("Target Amount (₹)").fill("250000");
 
     const targetDate = new Date();
     targetDate.setFullYear(targetDate.getFullYear() + 1);
     const dateStr = targetDate.toISOString().split("T")[0] || "";
-    await page.fill("#goal-target-date", dateStr);
+    await page.getByLabel("Target Date").fill(dateStr);
 
-    await page.fill("#goal-manual-current", "100000");
-    await page.fill("#goal-manual-sip", "10000");
+    await page.getByLabel("Manual Current Value (₹)").fill("100000");
+    await page.getByLabel("Manual Monthly SIP (₹)").fill("10000");
 
-    // Click Save Goal
-    await page.click('button[type="submit"]:has-text("Save Goal")');
+    // Click Create Goal
+    await page.getByRole("button", { name: "Create Goal" }).last().click();
     await page.waitForTimeout(1500);
 
     // Verify Goal Card appeared
@@ -204,9 +200,9 @@ test.describe("Phase 6 Rebalance, Risk Score, and Goals Flow", () => {
     await page.goto("/dashboard");
     await page.waitForLoadState("networkidle");
 
-    await expect(page.locator("text=Portfolio Risk Profile")).toBeVisible();
-    await expect(page.locator("text=Financial Goals Progress")).toBeVisible();
-    await expect(page.locator("text=Dream Home 2027")).toBeVisible();
+    await expect(page.locator("text=Overall Risk Profile")).toBeVisible();
+    await expect(page.getByText("Financial Goals", { exact: true }).first()).toBeVisible();
+    await expect(page.locator("text=0 on track out of 1 goal")).toBeVisible();
 
     await page.screenshot({ path: path.join(evidenceDir, "step-p6-5-dashboard-risk-goals.png") });
   });

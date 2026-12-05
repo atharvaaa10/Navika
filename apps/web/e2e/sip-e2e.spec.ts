@@ -107,7 +107,7 @@ test.describe("SIP End-to-End Flow", () => {
     await page.fill("#sip-start", "2025-01-05");
 
     // --- STEP 5: Verify Real-Time Schedule Preview Table ---
-    await expect(page.locator("text=Schedule Preview (Next 12 Installments)")).toBeVisible({ timeout: 10000 });
+    await expect(page.locator("text=Live Schedule Preview")).toBeVisible({ timeout: 10000 });
     await expect(page.locator("text=Jan 10, 2025").or(page.locator("text=10 Jan 2025")).first()).toBeVisible({ timeout: 5000 });
     await page.screenshot({ path: path.join(evidenceDir, "sip-step-5-preview.png") });
 
@@ -117,7 +117,7 @@ test.describe("SIP End-to-End Flow", () => {
     // Dialog closes and SIP card appears
     await expect(page.locator("text=Create Systematic Investment Plan (SIP)")).toHaveCount(0, { timeout: 10000 });
     await expect(page.locator("text=Parag Parikh Flexi Cap Fund").first()).toBeVisible({ timeout: 10000 });
-    await expect(page.locator("text=₹1,000.00/mo")).toBeVisible();
+    await expect(page.locator("text=₹1,000.00").first()).toBeVisible();
     await page.screenshot({ path: path.join(evidenceDir, "sip-step-6-card-created.png") });
 
     // --- STEP 6: Pause and Resume SIP ---
@@ -126,14 +126,14 @@ test.describe("SIP End-to-End Flow", () => {
     await pauseBtn.click();
 
     // Status changes to Paused
-    await expect(page.locator("span:has-text('Paused')").first()).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText("Paused", { exact: true }).first()).toBeVisible({ timeout: 10000 });
     const resumeBtn = page.locator('button:has-text("Resume")').first();
     await expect(resumeBtn).toBeVisible();
     await page.screenshot({ path: path.join(evidenceDir, "sip-step-7-paused.png") });
 
     // Resume SIP
     await resumeBtn.click();
-    await expect(page.locator("span:has-text('Active')").or(page.locator("span:has-text('Scheduled')")).first()).toBeVisible({
+    await expect(page.getByText(/^(Active|Scheduled)$/).first()).toBeVisible({
       timeout: 10000,
     });
     await page.screenshot({ path: path.join(evidenceDir, "sip-step-8-resumed.png") });

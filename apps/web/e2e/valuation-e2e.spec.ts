@@ -88,8 +88,8 @@ test.describe("Phase 5 Valuation, Gains, XIRR, and Dashboard Flow", () => {
     await page.waitForLoadState("networkidle");
 
     await page.click("button:has-text('Create Portfolio')");
-    await page.fill("#name", "Valuation Performance Portfolio");
-    await page.click("button:has-text('Save Portfolio')");
+    await page.fill("#portfolio-name", "Valuation Performance Portfolio");
+    await page.click('button[type="submit"]:has-text("Create Portfolio")');
     await page.waitForTimeout(1000);
 
     const portfolioCardLink = page.locator("a:has-text('Valuation Performance Portfolio')").first();
@@ -101,12 +101,10 @@ test.describe("Phase 5 Valuation, Gains, XIRR, and Dashboard Flow", () => {
     // --- STEP 4: Add Transactions for Fund 122639 ---
     // Transaction 1: Buy 2024-01-15, 100 units, nav 50, amount 5000
     await page.click("button:has-text('Add Transaction')");
-    await page.waitForSelector("#txn-scheme-search");
-    await page.fill("#txn-scheme-search", "122639");
-    await page.waitForTimeout(600); // debounce
-    await page.click("button:has-text('Select')");
+    await page.fill('input[placeholder*="Search scheme name"]', "122639");
+    await page.click('button:has-text("122639")', { timeout: 10000 });
 
-    await page.fill("#txn-date", "2024-01-15");
+    await page.fill('input[type="date"]', "2024-01-15");
     await page.fill("#txn-units", "100.0000");
     await page.fill("#txn-nav", "50.00000000");
     await page.fill("#txn-amount", "5000.00");
@@ -115,12 +113,10 @@ test.describe("Phase 5 Valuation, Gains, XIRR, and Dashboard Flow", () => {
 
     // Transaction 2: Buy 2025-01-15, 50 units, nav 60, amount 3000
     await page.click("button:has-text('Add Transaction')");
-    await page.waitForSelector("#txn-scheme-search");
-    await page.fill("#txn-scheme-search", "122639");
-    await page.waitForTimeout(600);
-    await page.click("button:has-text('Select')");
+    await page.fill('input[placeholder*="Search scheme name"]', "122639");
+    await page.click('button:has-text("122639")', { timeout: 10000 });
 
-    await page.fill("#txn-date", "2025-01-15");
+    await page.fill('input[type="date"]', "2025-01-15");
     await page.fill("#txn-units", "50.0000");
     await page.fill("#txn-nav", "60.00000000");
     await page.fill("#txn-amount", "3000.00");
@@ -129,16 +125,14 @@ test.describe("Phase 5 Valuation, Gains, XIRR, and Dashboard Flow", () => {
 
     // Transaction 3: Sell 2025-07-15, 30 units, nav 70, amount 2100
     await page.click("button:has-text('Add Transaction')");
-    await page.waitForSelector("#txn-scheme-search");
-    await page.fill("#txn-scheme-search", "122639");
-    await page.waitForTimeout(600);
-    await page.click("button:has-text('Select')");
+    await page.fill('input[placeholder*="Search scheme name"]', "122639");
+    await page.click('button:has-text("122639")', { timeout: 10000 });
 
     // Change type to SELL
-    await page.click("#txn-type");
-    await page.click("div[role='option']:has-text('Sell / Redemption')");
+    await page.click('button:has-text("BUY")');
+    await page.click("div[role='option']:has-text('SELL')");
 
-    await page.fill("#txn-date", "2025-07-15");
+    await page.fill('input[type="date"]', "2025-07-15");
     await page.fill("#txn-units", "30.0000");
     await page.fill("#txn-nav", "70.00000000");
     await page.fill("#txn-amount", "2100.00");
@@ -146,8 +140,15 @@ test.describe("Phase 5 Valuation, Gains, XIRR, and Dashboard Flow", () => {
     await page.waitForTimeout(1500);
 
     // --- STEP 5: Assert Portfolio Page Values ---
-    // Read live NAV from GET /api/v1/funds/122639
-    const fundApiRes = await request.get("http://localhost:8000/api/v1/funds/122639");
+    // Read live NAV from GET /api/v1/funds/122639 (authenticated endpoint)
+    const loginRes = await request.post("http://localhost:8000/api/v1/auth/login", {
+      data: { email: testEmail, password: testPassword },
+    });
+    expect(loginRes.ok()).toBeTruthy();
+    const accessToken = (await loginRes.json()).data.access_token as string;
+    const fundApiRes = await request.get("http://localhost:8000/api/v1/funds/122639", {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
     expect(fundApiRes.ok()).toBeTruthy();
     const fundData = (await fundApiRes.json()).data;
     const liveNav = new Decimal(fundData.latest_nav);

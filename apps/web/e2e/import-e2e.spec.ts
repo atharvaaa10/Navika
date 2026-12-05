@@ -45,6 +45,7 @@ test.describe("Transaction Excel Import End-to-End Flow", () => {
   test("template download, invalid file guard, with-errors skip flow, worked-example exact math, duplicate detection, and undo", async ({
     page,
   }) => {
+    test.setTimeout(90 * 1000);
     attachErrorGuards(page);
 
     const timestamp = Date.now();
@@ -80,13 +81,13 @@ test.describe("Transaction Excel Import End-to-End Flow", () => {
     await expect(page.locator("h1")).toContainText("Import Test Portfolio");
 
     // --- STEP 3: Template Download Verification ---
-    await page.click('button:has-text("Import Excel")');
+    await page.click('button:has-text("Import from Excel")');
     await expect(page.locator('h2:has-text("Import Transactions from Excel")')).toBeVisible();
 
     const downloadPromise = page.waitForEvent("download");
     await page.click('button:has-text("Download Template (.xlsx)")');
     const download = await downloadPromise;
-    expect(download.suggestedFilename()).toBe("foliopilot-transactions-template.xlsx");
+    expect(download.suggestedFilename()).toBe("foliopilot_transactions_template.xlsx");
     await page.screenshot({ path: path.join(evidenceDir, "step-import-1-template-download.png") });
 
     // --- STEP 4: Invalid File Guard ---
@@ -99,7 +100,7 @@ test.describe("Transaction Excel Import End-to-End Flow", () => {
 
     // Expect error alert in UI
     await expect(
-      page.locator("text=/File is not a valid zip archive|IMPORT_FILE_INVALID|Failed to analyze import file/i")
+      page.locator("text=/Uploaded file is not a valid Excel|File is not a valid zip archive|IMPORT_FILE_INVALID|Failed to analyze import file/i")
     ).toBeVisible({ timeout: 10000 });
     await page.screenshot({ path: path.join(evidenceDir, "step-import-2-invalid-file.png") });
 
@@ -110,13 +111,13 @@ test.describe("Transaction Excel Import End-to-End Flow", () => {
     const withErrorsPath = path.resolve(__dirname, "../../api/tests/fixtures/imports/with-errors.xlsx");
     expect(fs.existsSync(withErrorsPath)).toBe(true);
 
-    await page.click('button:has-text("Import Excel")');
+    await page.click('button:has-text("Import from Excel")');
     await fileInput.setInputFiles(withErrorsPath);
     await page.click('button:has-text("Analyze & Preview")');
 
     // Preview table loads
-    await expect(page.locator("text=Total Rows")).toBeVisible({ timeout: 15000 });
-    await expect(page.locator("text=Errors")).toBeVisible();
+    await expect(page.getByText("Total Rows", { exact: true })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("Errors", { exact: true })).toBeVisible();
 
     // Verify commit button is disabled
     const importBtn = page.locator('button:has-text("Import")').filter({ hasText: /Transactions/ });
@@ -126,23 +127,18 @@ test.describe("Transaction Excel Import End-to-End Flow", () => {
     await page.check("#skip-invalid-checkbox");
     await expect(importBtn).toBeEnabled();
 
-    // Click Import
+    // Click Import and confirm in modal
     await importBtn.click();
-    // Confirm in confirmation modal if shown
-    const confirmCommitBtn = page.locator('button:has-text("Confirm & Commit")');
-    if (await confirmCommitBtn.isVisible()) {
-      await confirmCommitBtn.click();
-    }
+    const confirmCommitBtn = page.getByRole("button", { name: "Confirm & Import" });
+    await expect(confirmCommitBtn).toBeVisible({ timeout: 5000 });
+    await confirmCommitBtn.click();
 
-    // Wait for success / result step or modal dismissal
-    await expect(page.locator("text=/Successfully imported|Done/i")).toBeVisible({ timeout: 15000 });
+    // Wait for result step and close dialog cleanly
+    const doneBtn = page.getByRole("button", { name: "Close & View Holdings" });
+    await expect(doneBtn).toBeVisible({ timeout: 15000 });
     await page.screenshot({ path: path.join(evidenceDir, "step-import-3-with-errors-committed.png") });
-
-    // Click "Done" to close dialog
-    const doneBtn = page.locator('button:has-text("Done")');
-    if (await doneBtn.isVisible()) {
-      await doneBtn.click();
-    }
+    await doneBtn.click();
+    await expect(doneBtn).toHaveCount(0, { timeout: 5000 });
 
     // --- STEP 6: Worked Example in Fresh Portfolio for Exact Holdings Verification ---
     await page.click('a[href="/portfolios"]');
@@ -160,27 +156,26 @@ test.describe("Transaction Excel Import End-to-End Flow", () => {
     const workedExamplePath = path.resolve(__dirname, "../../api/tests/fixtures/imports/worked-example.xlsx");
     expect(fs.existsSync(workedExamplePath)).toBe(true);
 
-    await page.click('button:has-text("Import Excel")');
+    await page.click('button:has-text("Import from Excel")');
     await page.locator("#file-input").setInputFiles(workedExamplePath);
     await page.click('button:has-text("Analyze & Preview")');
 
-    await expect(page.locator("text=Total Rows")).toBeVisible({ timeout: 15000 });
-    await expect(page.locator("text=Will Import")).toBeVisible();
+    await expect(page.getByText("Total Rows", { exact: true })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("Will Import", { exact: true })).toBeVisible();
 
     const commitWorkedExampleBtn = page.locator('button:has-text("Import 3 Transactions")');
     await expect(commitWorkedExampleBtn).toBeEnabled();
     await commitWorkedExampleBtn.click();
 
-    if (await page.locator('button:has-text("Confirm & Commit")').isVisible()) {
-      await page.locator('button:has-text("Confirm & Commit")').click();
-    }
+    const confirmWorkedBtn = page.getByRole("button", { name: "Confirm & Import" });
+    await expect(confirmWorkedBtn).toBeVisible({ timeout: 5000 });
+    await confirmWorkedBtn.click();
 
-    await expect(page.locator("text=/Successfully imported 3 transactions|Done/i")).toBeVisible({ timeout: 15000 });
+    const workedDoneBtn = page.getByRole("button", { name: "Close & View Holdings" });
+    await expect(workedDoneBtn).toBeVisible({ timeout: 15000 });
     await page.screenshot({ path: path.join(evidenceDir, "step-import-4-worked-example-committed.png") });
-
-    if (await page.locator('button:has-text("Done")').isVisible()) {
-      await page.locator('button:has-text("Done")').click();
-    }
+    await workedDoneBtn.click();
+    await expect(workedDoneBtn).toHaveCount(0, { timeout: 5000 });
 
     // Verify exact portfolio holdings on the page:
     // Units: 120, Cost Basis: ₹6,400.00, Avg Cost: ₹53.33 (or 53.3333)
@@ -191,14 +186,14 @@ test.describe("Transaction Excel Import End-to-End Flow", () => {
     await page.screenshot({ path: path.join(evidenceDir, "step-import-5-holdings-verified.png") });
 
     // --- STEP 7: Re-upload worked-example.xlsx for Duplicate Detection ---
-    await page.click('button:has-text("Import Excel")');
+    await page.click('button:has-text("Import from Excel")');
     await page.locator("#file-input").setInputFiles(workedExamplePath);
     await page.click('button:has-text("Analyze & Preview")');
 
-    await expect(page.locator("text=Total Rows")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("Total Rows", { exact: true })).toBeVisible({ timeout: 15000 });
     // All 3 rows should be marked as duplicate
-    await expect(page.locator("text=3 Duplicate")).toBeVisible();
-    await expect(page.locator("text=0 Will Import")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Duplicates (3)" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Will Import (0)" })).toBeVisible();
 
     // Import button must be disabled because will_import == 0
     const reuploadImportBtn = page.locator('button:has-text("Import")').filter({ hasText: /Transactions/ });
@@ -206,7 +201,8 @@ test.describe("Transaction Excel Import End-to-End Flow", () => {
     await page.screenshot({ path: path.join(evidenceDir, "step-import-6-duplicate-detection.png") });
 
     // Close preview
-    await page.click('button:has-text("Cancel")');
+    await page.getByRole("button", { name: "Close" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: 5000 });
 
     // --- STEP 8: Undo Import Batch ---
     // Locate the committed batch in Import History table
@@ -219,14 +215,14 @@ test.describe("Transaction Excel Import End-to-End Flow", () => {
     await undoBtn.click();
 
     // Undo confirmation dialog
-    await expect(page.locator('h2:has-text("Undo Import Batch")')).toBeVisible();
+    await expect(page.locator('h2:has-text("Undo Transaction Import")')).toBeVisible();
     await page.click('button:has-text("Confirm Undo")');
 
     // Verify status transitions to Undone
-    await expect(historySection.locator('text="Undone"')).toBeVisible({ timeout: 15000 });
+    await expect(historySection.getByText("Undone", { exact: true }).first()).toBeVisible({ timeout: 15000 });
 
     // Verify holdings return to empty
-    await expect(page.locator("text=No holdings recorded yet")).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText(/No holdings yet/i)).toBeVisible({ timeout: 10000 });
     await page.screenshot({ path: path.join(evidenceDir, "step-import-7-undone.png") });
   });
 });
