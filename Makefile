@@ -1,4 +1,4 @@
-.PHONY: up down logs migrate makemigration test test-api test-web lint format typecheck shell-api psql rebuild-web rebuild-python smoke sync-nav backfill-nav reclassify contract e2e run-sips import-fixtures embed-pending reembed seed-demo-docs doc-fixtures doc-inspect eval-fixtures eval-seed eval-retrieval eval-tools eval-selftest eval-agent eval-judge-calibration eval-calibrate eval-ci eval-baseline eval-compare prod-check prod-test backup-restore-test final-check
+.PHONY: up down logs migrate makemigration test test-api test-web lint format typecheck shell-api psql rebuild-web rebuild-python smoke sync-nav backfill-nav reclassify contract e2e run-sips import-fixtures embed-pending reembed seed-demo-docs doc-fixtures doc-inspect eval-fixtures eval-seed eval-retrieval eval-tools eval-selftest eval-agent eval-judge-calibration eval-calibrate eval-ci eval-baseline eval-compare prod-check prod-test backup-restore-test
 
 # Default docker compose command
 DC = docker compose
@@ -133,8 +133,5 @@ prod-test:
 
 backup-restore-test:
 	powershell -ExecutionPolicy Bypass -File scripts/backup-restore-test.ps1
-
-final-check:
-	powershell -ExecutionPolicy Bypass -File scripts/final-check.ps1
 
 

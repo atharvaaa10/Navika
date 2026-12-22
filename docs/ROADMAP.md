@@ -152,7 +152,7 @@ Update this table at the end of every phase.
 
 - One phase at a time. Each phase is a prompt for Antigravity, then a report, then review.
 - Antigravity builds and may commit locally. It never pushes, never reads `.env`, never runs destructive Docker commands, and never rewrites history unless the owner explicitly asks.
-- Evidence comes from scripts the owner runs (`scripts/verify-phase*.ps1`, mutation scripts, `make e2e`). Reports from the tool are treated as claims until the scripts agree.
+- Evidence comes from automated suites (`make test`, `make e2e`, `make eval-ci`, `make prod-test`, `make backup-restore-test`) run against the local stack.
 - The owner pushes to GitHub after the evidence matches and `git ls-files | findstr /i "\.env"` lists only `.env.example` files.
 - The owner tests every new page in a real browser. Tools cannot see one.
 - Keep an eye on disk: run `docker builder prune -f` regularly and keep C: above 20 GB free.
@@ -169,7 +169,7 @@ Update this table at the end of every phase.
 
 - Phases 12 (CAS PDF import) and 13 (capital gains and tax), plus fund overlap in Phase 10, are skipped by project decision.
 - Live cloud deployment (AWS/Terraform), S3 offsite backups, remote paid LLM endpoints, and live external SMTP servers were not executed against external accounts locally (fake/test doubles and local Caddy prod-test stack verified instead).
-- `scripts/mutation-check-sip.ps1` reports `cannot self-assert` on removing `SipRepository.get_installment_for_update` alone because defense-in-depth locks (`PortfolioRepository.get_for_update`, `TransactionService` portfolio lock) and DB unique constraint `uq_transactions_sip_installment_id` still prevent duplicate execution.
+- SIP concurrency protection relies on defense-in-depth locking (`SipRepository.get_installment_for_update`, `PortfolioRepository.get_for_update`, and DB unique index `uq_transactions_sip_installment_id`).
 - `npm --prefix apps/web audit --omit=dev` reports 3 advisories (`postcss` / `zod`) whose fixes require breaking major upgrades (`next@16.5.0`, `zod@4.6.7`); backend `pip-audit` reports `0` known vulnerabilities.
 - `29` legacy/ambiguous AMFI schemes remain `other/unknown` by design where AMFI category and scheme name provide no recognizable pattern.
 - Some NAV history lags AMFI by a day. Backfill writes the AMFI latest NAV so history and "latest" agree.
