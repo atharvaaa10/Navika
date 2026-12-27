@@ -1,74 +1,73 @@
 import * as React from "react";
-import { act } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { hydrateRoot } from "react-dom/client";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import HomePage from "@/app/page";
+import type { AuthStatus } from "@/components/providers/auth-provider";
 import { LocalTime } from "@/components/ui/local-time";
 
-describe("Status card SSR & hydration safety", () => {
+const auth = vi.hoisted(() => ({ status: "loading" as AuthStatus }));
+vi.mock("@/components/providers/auth-provider", () => ({
+  useAuth: () => ({ status: auth.status }),
+}));
+
+describe("Homepage SSR & hydration safety", () => {
   let consoleErrorSpy: ReturnType<typeof vi.spyOn>;
-  let activeClients: QueryClient[] = [];
 
   beforeEach(() => {
+    auth.status = "loading";
     consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
   });
 
   afterEach(() => {
-    activeClients.forEach((c) => c.clear());
-    activeClients = [];
     consoleErrorSpy.mockRestore();
     document.body.innerHTML = "";
   });
 
-  function createTestQueryClient() {
-    const client = new QueryClient({
-      defaultOptions: {
-        queries: {
-          retry: false,
-          refetchOnWindowFocus: false,
-          staleTime: Infinity,
-        },
-      },
-    });
-    activeClients.push(client);
-    return client;
-  }
+  it("renders the branded homepage and identifies illustrative figures on the server", () => {
+    const html = renderToString(<HomePage />);
 
-  it("renderToString of HomePage status card renders placeholder and no clock pattern", () => {
-    const queryClient = createTestQueryClient();
-    queryClient.setQueryData(["health-ready"], {
-      status: "ready",
-      database: "healthy",
-      redis: "healthy",
-    });
+    expect(html).toContain("One atlas for all your mutual funds.");
+    expect(html).toContain("Demo data");
+    expect(html).not.toContain("Create account");
+  });
 
-    const html = renderToString(
-      <QueryClientProvider client={queryClient}>
-        <HomePage />
-      </QueryClientProvider>,
+  it("offers workspace links to a restored session and signup only to guests", () => {
+    const { rerender } = render(<HomePage />);
+    expect(
+      screen.queryByRole("link", { name: "Create account" }),
+    ).not.toBeInTheDocument();
+
+    auth.status = "authenticated";
+    rerender(<HomePage />);
+    expect(
+      screen.getByRole("link", { name: "Open Mutual Fund Manager" }),
+    ).toHaveAttribute("href", "/dashboard");
+    expect(screen.getByRole("link", { name: "Manage SIPs" })).toHaveAttribute(
+      "href",
+      "/dashboard?action=sips",
     );
+    const footer = within(screen.getByRole("contentinfo"));
+    expect(
+      footer.getByRole("link", { name: "Go to your workspace" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Create account" }),
+    ).not.toBeInTheDocument();
 
-    expect(html).toContain("Last probed:");
-    expect(html).toContain("—");
-    // Ensure no clock-like time string (e.g., 04:09:12 or 9:39 AM) is rendered during SSR
-    expect(html).not.toMatch(/Last probed:.*?\d{1,2}:\d{2}/);
+    auth.status = "unauthenticated";
+    rerender(<HomePage />);
+    expect(
+      screen.getAllByRole("link", { name: "Create account" }),
+    ).toHaveLength(2);
+    expect(
+      screen.queryByRole("link", { name: "Open Mutual Fund Manager" }),
+    ).not.toBeInTheDocument();
   });
 
   it("hydrates HomePage without any React hydration console errors", () => {
-    const queryClient = createTestQueryClient();
-    queryClient.setQueryData(["health-ready"], {
-      status: "ready",
-      database: "healthy",
-      redis: "healthy",
-    });
-
-    const ui = (
-      <QueryClientProvider client={queryClient}>
-        <HomePage />
-      </QueryClientProvider>
-    );
+    const ui = <HomePage />;
 
     const serverHtml = renderToString(ui);
 
@@ -81,7 +80,9 @@ describe("Status card SSR & hydration safety", () => {
     });
 
     const hydrationErrors = consoleErrorSpy.mock.calls
-      .map((call) => call.map((arg) => (typeof arg === "string" ? arg : "")).join(" "))
+      .map((call) =>
+        call.map((arg) => (typeof arg === "string" ? arg : "")).join(" "),
+      )
       .filter(
         (msg) =>
           msg.toLowerCase().includes("hydration") ||
@@ -114,7 +115,9 @@ describe("Status card SSR & hydration safety", () => {
       });
 
       const hydrationErrors = consoleErrorSpy.mock.calls
-        .map((call) => call.map((arg) => (typeof arg === "string" ? arg : "")).join(" "))
+        .map((call) =>
+          call.map((arg) => (typeof arg === "string" ? arg : "")).join(" "),
+        )
         .filter(
           (msg) =>
             msg.toLowerCase().includes("hydration") ||
@@ -127,4 +130,3 @@ describe("Status card SSR & hydration safety", () => {
     }
   });
 });
-

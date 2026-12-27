@@ -6,7 +6,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.clients.amfi import AmfiClient
+from app.clients.amfi import AmfiClient, AmfiFetchError
 from app.core.config import get_settings
 from app.core.logging import get_logger
 from app.models.sync_run import NavSyncRun
@@ -26,6 +26,8 @@ async def sync_amfi_funds_and_nav(
     clock: Callable[[], datetime] | None = None,
     min_schemes: int | None = None,
     inactive_after_days: int | None = None,
+    *,
+    retry_fetch_error: bool = False,
 ) -> NavSyncRun:
     """Orchestrate downloading, parsing, guarding, upserting, and deactivating funds."""
     settings = get_settings()
@@ -59,6 +61,8 @@ async def sync_amfi_funds_and_nav(
             finished_at=now_fn(),
         )
         await session.commit()
+        if retry_fetch_error and isinstance(exc, AmfiFetchError):
+            raise
         return run
 
     # Step 2: Parse raw text

@@ -62,13 +62,13 @@ test.describe("Portfolio End-to-End Flow", () => {
 
     // Land on /dashboard
     await page.waitForURL("**/dashboard", { timeout: 15000 });
-    await expect(page.locator("h1")).toContainText("Dashboard");
+    await expect(page.locator("h1")).toContainText("Mutual Fund Manager");
     await page.screenshot({ path: path.join(evidenceDir, "step-1-dashboard.png") });
 
     // --- STEP 2: Reload the page and stay signed in ---
     await page.reload();
     await page.waitForLoadState("networkidle");
-    await expect(page.locator("h1")).toContainText("Dashboard");
+    await expect(page.locator("h1")).toContainText("Mutual Fund Manager");
     await expect(page.locator("body")).toContainText(testEmail);
     await page.screenshot({ path: path.join(evidenceDir, "step-2-reloaded.png") });
 
@@ -213,11 +213,12 @@ test.describe("Portfolio End-to-End Flow", () => {
 
     await page2.goto("/dashboard");
     await page2.waitForLoadState("networkidle");
-    await expect(page2.locator("h1")).toContainText("Dashboard");
+    await expect(page2.locator("h1")).toContainText("Mutual Fund Manager");
 
     // In first tab, click Log out
-    await page.click('button:has-text("Log out")');
-    await page.waitForURL(/\/login/, { timeout: 10000 });
+    await page.locator("summary").filter({ hasText: "Account" }).click();
+    await page.getByRole("button", { name: "Log out" }).click();
+    await page.waitForURL((url) => url.pathname === "/login" && !url.search, { timeout: 10000 });
 
     // In second tab, verify logged out via BroadcastChannel synchronization
     await page2.waitForURL(/\/login/, { timeout: 10000 });
@@ -238,7 +239,7 @@ test.describe("Portfolio End-to-End Flow", () => {
     // Visit /funds/122639
     await page.goto("/funds/122639");
     await page.waitForLoadState("networkidle");
-    await expect(page.locator("h1, h2")).toContainText("Parag Parikh Flexi Cap Fund");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Parag Parikh Flexi Cap Fund");
     await page.screenshot({ path: path.join(evidenceDir, "step-9-fund-detail.png") });
 
     // Verify no console errors or overlays occurred

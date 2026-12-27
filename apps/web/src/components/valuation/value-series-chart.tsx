@@ -1,212 +1,261 @@
 "use client";
 
 import * as React from "react";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useState } from "react";
 import {
+  Area,
   CartesianGrid,
-  Legend,
+  ComposedChart,
   Line,
-  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
-
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatDate, formatInr } from "@/lib/format";
 import type { SeriesPoint } from "@/lib/schemas/contract";
 import { getPortfolioValueSeries } from "@/lib/valuation-api";
-
-const emptySubscribe = () => () => {};
+import { cn } from "@/lib/utils";
 
 export type RangeOption = "1m" | "6m" | "1y" | "3y" | "5y" | "max";
-
-const RANGE_LABELS: { id: RangeOption; label: string }[] = [
-  { id: "1m", label: "1M" },
-  { id: "6m", label: "6M" },
-  { id: "1y", label: "1Y" },
-  { id: "3y", label: "3Y" },
-  { id: "5y", label: "5Y" },
-  { id: "max", label: "MAX" },
-];
+const ranges: RangeOption[] = ["1m", "6m", "1y", "3y", "5y", "max"];
+const chartCurrency = new Intl.NumberFormat("en-IN", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
 
 interface ValueSeriesChartProps {
   portfolioId?: string;
   initialPoints?: SeriesPoint[];
   title?: string;
   refreshKey?: string | number;
+  embedded?: boolean;
+  seriesName?: string;
 }
 
 export function ValueSeriesChart({
   portfolioId,
-  initialPoints = [],
+  initialPoints,
   title = "Portfolio Value Over Time",
   refreshKey,
-}: ValueSeriesChartProps): React.JSX.Element {
-  const isMounted = useSyncExternalStore(
-    emptySubscribe,
-    () => true,
-    () => false,
-  );
-
+  embedded = false,
+  seriesName,
+}: ValueSeriesChartProps) {
+  const gradientId = useId();
   const [range, setRange] = useState<RangeOption>("1y");
-  const [points, setPoints] = useState<SeriesPoint[]>(initialPoints);
-  const [loading, setLoading] = useState<boolean>(false);
+  const [retry, setRetry] = useState(0);
+  const [result, setResult] = useState<{
+    key: string;
+    points: SeriesPoint[];
+    failed?: boolean;
+  }>();
+  const useInitial =
+    Boolean(initialPoints?.length) &&
+    range === "1y" &&
+    refreshKey === undefined;
+  const requestKey = JSON.stringify([portfolioId, range, refreshKey, retry]);
+  const currentResult = result?.key === requestKey ? result : undefined;
 
-  React.useEffect(() => {
-    if (initialPoints.length > 0 && range === "1y" && refreshKey === undefined) {
-      setPoints(initialPoints);
-    }
-  }, [initialPoints, range, refreshKey]);
-
-  React.useEffect(() => {
-    if (!isMounted || !portfolioId) return;
-    if (initialPoints.length > 0 && range === "1y" && refreshKey === undefined) return;
-    let cancelled = false;
-    setLoading(true);
-    getPortfolioValueSeries(portfolioId, range)
-      .then((res) => {
-        if (!cancelled) {
-          setPoints(res.points);
-        }
-      })
-      .catch(() => {
-        // Keep existing points on failure
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setLoading(false);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [isMounted, portfolioId, range, initialPoints.length, refreshKey]);
-
-  const handleRangeChange = async (newRange: RangeOption) => {
-    setRange(newRange);
-    if (!portfolioId) return;
-
-    setLoading(true);
-    try {
-      const res = await getPortfolioValueSeries(portfolioId, newRange);
-      setPoints(res.points);
-    } catch {
-      // Keep existing points on failure
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const chartData = React.useMemo(() => {
-    return points.map((p) => ({
-      date: p.date,
-      value: parseFloat(p.value) || 0,
-      cost_basis: parseFloat(p.cost_basis) || 0,
-      rawValue: p.value,
-      rawCost: p.cost_basis,
-    }));
-  }, [points]);
-
-  if (!isMounted) {
-    return (
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
-          <CardTitle className="text-base font-semibold">{title}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="flex h-72 w-full items-center justify-center rounded-lg border border-border bg-muted/20">
-            <div className="h-6 w-28 animate-pulse rounded bg-muted text-center text-xs text-muted-foreground flex items-center justify-center">
-              Loading chart...
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+  useEffect(() => {
+    if (!portfolioId || useInitial) return;
+    let ignore = false;
+    getPortfolioValueSeries(portfolioId, range).then(
+      (data) => {
+        if (!ignore) setResult({ key: requestKey, points: data.points });
+      },
+      () => {
+        if (!ignore) setResult({ key: requestKey, points: [], failed: true });
+      },
     );
-  }
+    return () => {
+      ignore = true;
+    };
+  }, [portfolioId, range, requestKey, useInitial]);
+
+  const points = useInitial
+    ? (initialPoints ?? [])
+    : (currentResult?.points ?? []);
+  const loading = Boolean(portfolioId) && !useInitial && !currentResult;
+  const chartData = points.map((point) => ({
+    date: point.date,
+    value: Number(point.value),
+    cost_basis: Number(point.cost_basis),
+    rawValue: point.value,
+    rawBasis: point.cost_basis,
+  }));
+  const height = embedded ? "h-[230px] lg:h-[292px]" : "h-[300px] lg:h-[340px]";
+  const lastPoint = points.at(-1);
+  const chartStyle = "min-w-0 w-full " + height;
 
   return (
-    <Card>
-      <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between space-y-2 sm:space-y-0 pb-4">
-        <CardTitle className="text-base font-semibold">{title}</CardTitle>
-        <div className="flex items-center gap-1">
-          {RANGE_LABELS.map(({ id, label }) => (
-            <Button
-              key={id}
-              variant={range === id ? "default" : "outline"}
-              size="sm"
-              className="h-7 px-2.5 text-xs"
-              onClick={() => handleRangeChange(id)}
-              disabled={loading}
+    <section className={cn("min-w-0", !embedded && "workspace-panel p-5")}>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+          <h2 className="workspace-section-title">{title}</h2>
+          {seriesName && (
+            <p
+              className="truncate text-xs text-muted-foreground"
+              title={seriesName}
             >
-              {label}
-            </Button>
+              Series: {seriesName}
+            </p>
+          )}
+        </div>
+        <div
+          role="group"
+          aria-label="Chart range"
+          className="inline-flex rounded-[10px] border bg-muted/50 p-0.5"
+        >
+          {ranges.map((option) => (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={range === option}
+              onClick={() => setRange(option)}
+              className={cn(
+                "min-h-8 rounded-[8px] px-2.5 text-xs font-medium text-muted-foreground hover:text-primary",
+                range === option && "bg-card text-foreground shadow-sm",
+              )}
+            >
+              {option.toUpperCase()}
+            </button>
           ))}
         </div>
-      </CardHeader>
-      <CardContent>
-        {chartData.length === 0 ? (
-          <div className="flex h-72 w-full items-center justify-center rounded-lg border border-border bg-muted/10">
-            <p className="text-sm text-muted-foreground">
-              No historical valuation data available for this range.
-            </p>
+      </div>
+      {loading || !points.length ? (
+        <div
+          className={cn(
+            chartStyle,
+            "grid place-items-center rounded-md bg-muted/40 px-4 text-center text-sm text-muted-foreground",
+          )}
+          aria-busy={loading}
+        >
+          {loading ? (
+            <span className="animate-pulse">Loading chart...</span>
+          ) : currentResult?.failed ? (
+            <div>
+              <p>Couldn’t load historical valuation.</p>
+              <button
+                type="button"
+                onClick={() => setRetry(retry + 1)}
+                className="mt-2 font-medium text-primary hover:underline"
+              >
+                Retry chart
+              </button>
+            </div>
+          ) : (
+            "No historical valuation data available for this range."
+          )}
+        </div>
+      ) : (
+        <>
+          <p className="sr-only">
+            Latest chart point: {formatDate(lastPoint?.date)}, portfolio value{" "}
+            {formatInr(lastPoint?.value)}, cost basis{" "}
+            {formatInr(lastPoint?.cost_basis)}.
+          </p>
+          <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-4 border-t-2 border-primary" /> Value
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-4 border-t-2 border-dashed border-[var(--navika-coral)]" />{" "}
+              Cost basis
+            </span>
           </div>
-        ) : (
-          <div className="h-72 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
+          <div className={cn(chartStyle, "overflow-x-clip")}>
+            <ResponsiveContainer
+              width="100%"
+              height="100%"
+              initialDimension={{ width: 500, height: embedded ? 230 : 300 }}
+            >
+              <ComposedChart
+                data={chartData}
+                margin={{ top: 6, right: 10, left: 0, bottom: 0 }}
+                accessibilityLayer
+              >
+                <defs>
+                  <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
+                    <stop offset="0%" stopColor="#3575b2" stopOpacity={0.17} />
+                    <stop
+                      offset="100%"
+                      stopColor="#3575b2"
+                      stopOpacity={0.01}
+                    />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid vertical={false} stroke="#d2e1ef" />
                 <XAxis
                   dataKey="date"
-                  tickFormatter={(val) => formatDate(val)}
-                  minTickGap={30}
-                  tick={{ fontSize: 11 }}
+                  axisLine={false}
+                  tickLine={false}
+                  tickMargin={8}
+                  minTickGap={35}
+                  tick={{ fontSize: 10, fill: "#4f6680" }}
+                  tickFormatter={(date: string) => formatDate(date).slice(3)}
                 />
                 <YAxis
-                  tickFormatter={(val) => `₹${(val / 1000).toFixed(0)}k`}
-                  width={65}
-                  tick={{ fontSize: 11 }}
+                  width={46}
+                  axisLine={false}
+                  tickLine={false}
+                  domain={[
+                    (minimum: number) => Math.max(0, minimum * 0.9),
+                    (maximum: number) => (maximum ? maximum * 1.12 : 1),
+                  ]}
+                  tick={{ fontSize: 11, fill: "#4f6680" }}
+                  tickFormatter={(value: number) =>
+                    "₹" + chartCurrency.format(value)
+                  }
                 />
                 <Tooltip
-                  formatter={(_val: any, name: any, props: any) => [
-                    formatInr(name === "Current Value" ? props.payload.rawValue : props.payload.rawCost),
+                  formatter={(_value, name, entry) => [
+                    formatInr(
+                      name === "Value"
+                        ? entry.payload.rawValue
+                        : entry.payload.rawBasis,
+                    ),
                     name,
                   ]}
                   labelFormatter={(label) => formatDate(String(label))}
+                  cursor={{ stroke: "#4f6680", strokeDasharray: "4 4" }}
                   contentStyle={{
-                    backgroundColor: "hsl(var(--background))",
-                    borderColor: "hsl(var(--border))",
-                    borderRadius: "0.5rem",
-                    fontSize: "0.875rem",
+                    borderColor: "#d2e1ef",
+                    borderRadius: "10px",
+                    fontSize: "12px",
                   }}
                 />
-                <Legend verticalAlign="top" height={36} />
-                <Line
-                  type="monotone"
+                <Area
+                  type="linear"
                   dataKey="value"
-                  name="Current Value"
-                  stroke="#2563eb"
+                  name="Value"
+                  stroke="#3575b2"
+                  fill={"url(#" + gradientId + ")"}
                   strokeWidth={2}
-                  dot={false}
-                  activeDot={{ r: 5 }}
+                  dot={points.length === 1}
+                  activeDot={{ r: 4 }}
+                  isAnimationActive={false}
                 />
                 <Line
-                  type="monotone"
+                  type="linear"
                   dataKey="cost_basis"
-                  name="Cost Basis"
-                  stroke="#94a3b8"
-                  strokeWidth={2}
-                  strokeDasharray="4 4"
-                  dot={false}
-                  activeDot={{ r: 4 }}
+                  name="Cost basis"
+                  stroke="#a54f37"
+                  strokeDasharray="5 4"
+                  strokeWidth={1.5}
+                  dot={points.length === 1}
+                  isAnimationActive={false}
                 />
-              </LineChart>
+              </ComposedChart>
             </ResponsiveContainer>
           </div>
-        )}
-      </CardContent>
-    </Card>
+          {points.length === 1 && (
+            <p className="mt-3 rounded-md bg-secondary/50 px-3 py-2.5 text-sm text-muted-foreground">
+              Only one valuation is available for this period. Choose a longer
+              range to check for earlier values.
+            </p>
+          )}
+        </>
+      )}
+    </section>
   );
 }

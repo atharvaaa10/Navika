@@ -3,6 +3,7 @@
 import * as React from "react";
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
+import Decimal from "decimal.js";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
@@ -20,11 +21,11 @@ import {
 
 import {
   portfoliosApi,
-  type CreateTransactionPayload,
   type HoldingsResponse,
   type PortfolioDetail,
   type TargetAllocation,
   type TransactionItem,
+  type TransactionEntryPayload,
   type TransactionListResponse,
   type UpdateTransactionPayload,
 } from "@/lib/portfolios-api";
@@ -33,6 +34,7 @@ import type { SipDetail, SipListResponse } from "@/lib/schemas/contract";
 import { CreateSipDialog } from "@/components/sips/create-sip-dialog";
 import { SipCard } from "@/components/sips/sip-card";
 import { InstallmentsDialog } from "@/components/sips/installments-dialog";
+import { TransactionEntryFields, type TransactionDraft } from "@/components/portfolios/transaction-entry-fields";
 import { ImportDialog } from "@/components/imports/import-dialog";
 import { ImportHistory } from "@/components/imports/import-history";
 import { RebalanceSection } from "@/components/rebalance/rebalance-section";
@@ -61,6 +63,7 @@ import {
 
 import { evaluateTargets, VALID_ASSET_CLASSES } from "@/lib/targets";
 import { deriveTransactionValues } from "@/lib/transaction-hint";
+import { useWorkspaceAction } from "@/hooks/use-workspace-action";
 import { useDebounce } from "@/hooks/use-debounce";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -82,6 +85,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { WorkspaceLoading } from "@/components/ui/workspace-loading";
 import {
   Select,
   SelectContent,
@@ -101,6 +105,10 @@ import type { FundSearchItem, FundSearchResponse } from "@/types/funds";
 
 interface PageProps {
   params: Promise<{ id: string }>;
+}
+
+function newTransactionDraft(id: number, date: string): TransactionDraft {
+  return { id, date, type: "buy", units: "", nav: "", amount: "", notes: "", usedSuggestedNav: false };
 }
 
 export default function PortfolioDetailPage({ params }: PageProps) {
@@ -159,10 +167,25 @@ export default function PortfolioDetailPage({ params }: PageProps) {
   const [selectedSipForInstallments, setSelectedSipForInstallments] = useState<SipDetail | null>(null);
 
   // Valuation Query (Phase 5 live valuation, gains, XIRR)
-  const { data: valuationData } = useQuery({
+  const { data: valuationData, isLoading: isValuationLoading } = useQuery({
     queryKey: ["portfolio-valuation", id],
     queryFn: () => getPortfolioValuation(id, true),
   });
+
+  const sectionReady = Boolean(
+    portfolio &&
+    !portfolioError &&
+    !isValuationLoading &&
+    !isHoldingsLoading &&
+    !isTxnsLoading,
+  );
+  useEffect(() => {
+    if (!sectionReady) return;
+    const idFromHash = window.location.hash.slice(1);
+    if (!idFromHash) return;
+    // A direct link can arrive before the portfolio sections are rendered.
+    document.getElementById(idFromHash)?.scrollIntoView({ block: "start" });
+  }, [id, sectionReady]);
 
 
   // Target Allocations State
@@ -198,17 +221,25 @@ export default function PortfolioDetailPage({ params }: PageProps) {
   // Add Transaction Modal State
   const [isAddTxnOpen, setIsAddTxnOpen] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
+  useWorkspaceAction((action) => {
+    if (!portfolio) return false;
+    if (action === "record") setIsAddTxnOpen(true);
+    else if (action === "import") setIsImportOpen(true);
+    else return false;
+    return true;
+  });
   const [fundSearch, setFundSearch] = useState("");
   const debouncedFundSearch = useDebounce(fundSearch, 300);
   const [selectedFund, setSelectedFund] = useState<FundSearchItem | null>(null);
   const [manualSchemeCode, setManualSchemeCode] = useState("");
-  const [txnType, setTxnType] = useState<"buy" | "sell">("buy");
-  const [txnDate, setTxnDate] = useState(todayIso);
-  const [txnUnits, setTxnUnits] = useState("");
-  const [txnNav, setTxnNav] = useState("");
-  const [txnAmount, setTxnAmount] = useState("");
-  const [txnNotes, setTxnNotes] = useState("");
+  const [entries, setEntries] = useState(() => [newTransactionDraft(0, todayIso)]);
+  const nextEntryId = React.useRef(1);
   const [txnError, setTxnError] = useState<string | null>(null);
+  const [savedTransactionCount, setSavedTransactionCount] = useState<number | null>(null);
+  const parsedSchemeCode = Number(manualSchemeCode);
+  const schemeCode = selectedFund?.scheme_code ?? (
+    Number.isSafeInteger(parsedSchemeCode) && parsedSchemeCode > 0 ? parsedSchemeCode : undefined
+  );
 
   // Edit Transaction Modal State
   const [isEditTxnOpen, setIsEditTxnOpen] = useState(false);
@@ -233,12 +264,16 @@ export default function PortfolioDetailPage({ params }: PageProps) {
       enabled: isAddTxnOpen && debouncedFundSearch.trim().length >= 2,
     });
 
-  // Calculate live derivation hints for Add
-  const hintResult = deriveTransactionValues({
-    units: txnUnits,
-    nav: txnNav,
-    amount: txnAmount,
-  });
+  const { buyTotal, sellTotal } = entries.reduce((totals, entry) => {
+    const hint = deriveTransactionValues(entry);
+    if (!hint.isValid || [entry.units, entry.nav, entry.amount].filter(Boolean).length < 2) return totals;
+    const amount = entry.amount || (hint.derivedField === "amount" ? hint.derivedValue : null);
+    if (amount) {
+      const key = entry.type === "buy" ? "buyTotal" : "sellTotal";
+      totals[key] = totals[key].plus(amount);
+    }
+    return totals;
+  }, { buyTotal: new Decimal(0), sellTotal: new Decimal(0) });
 
   // Calculate live derivation hints for Edit
   const editHintResult = deriveTransactionValues({
@@ -247,17 +282,11 @@ export default function PortfolioDetailPage({ params }: PageProps) {
     amount: editAmount,
   });
 
-  // Auto-fill NAV when fund is selected if user hasn't typed one
-  useEffect(() => {
-    if (
-      selectedFund &&
-      selectedFund.latest_nav !== null &&
-      selectedFund.latest_nav !== undefined &&
-      !txnNav
-    ) {
-      setTxnNav(String(selectedFund.latest_nav));
-    }
-  }, [selectedFund, txnNav]);
+  const clearSuggestedNavs = () => {
+    setEntries((previous) => previous.map((entry) => entry.usedSuggestedNav
+      ? { ...entry, nav: "", usedSuggestedNav: false }
+      : entry));
+  };
 
   const invalidatePortfolioLedgerQueries = React.useCallback(() => {
     queryClient.invalidateQueries({ queryKey: ["portfolio", id] });
@@ -267,13 +296,22 @@ export default function PortfolioDetailPage({ params }: PageProps) {
     queryClient.invalidateQueries({ queryKey: ["cost-drag", id] });
     queryClient.invalidateQueries({ queryKey: ["benchmark-comparison", id] });
     queryClient.invalidateQueries({ queryKey: ["sip-health", id] });
+    queryClient.invalidateQueries({ queryKey: ["portfolios"] });
+    queryClient.invalidateQueries({ queryKey: ["manager"] });
   }, [queryClient, id]);
 
   const addTxnMutation = useMutation({
-    mutationFn: (payload: CreateTransactionPayload) =>
-      portfoliosApi.createTransaction(id, payload),
-    onSuccess: () => {
+    mutationFn: async ({ code, transactions }: { code: number; transactions: TransactionEntryPayload[] }) => {
+      const [first] = transactions;
+      if (first && transactions.length === 1) {
+        await portfoliosApi.createTransaction(id, { ...first, scheme_code: code });
+      } else {
+        await portfoliosApi.createTransactions(id, code, transactions);
+      }
+    },
+    onSuccess: (_, { transactions }) => {
       invalidatePortfolioLedgerQueries();
+      setSavedTransactionCount(transactions.length);
       setIsAddTxnOpen(false);
       resetTxnForm();
     },
@@ -329,12 +367,7 @@ export default function PortfolioDetailPage({ params }: PageProps) {
     setFundSearch("");
     setSelectedFund(null);
     setManualSchemeCode("");
-    setTxnType("buy");
-    setTxnDate(todayIso);
-    setTxnUnits("");
-    setTxnNav("");
-    setTxnAmount("");
-    setTxnNotes("");
+    setEntries([newTransactionDraft(0, todayIso)]);
     setTxnError(null);
   };
 
@@ -342,29 +375,30 @@ export default function PortfolioDetailPage({ params }: PageProps) {
     e.preventDefault();
     setTxnError(null);
 
-    const schemeCodeNum = selectedFund
-      ? selectedFund.scheme_code
-      : parseInt(manualSchemeCode, 10);
-
-    if (!schemeCodeNum || Number.isNaN(schemeCodeNum)) {
+    if (!schemeCode) {
       setTxnError("Please select a mutual fund scheme or enter a valid scheme code.");
       return;
     }
 
-    if (!hintResult.isValid) {
-      setTxnError(hintResult.hintMessage || "Please supply valid numeric values.");
-      return;
+    const transactions: TransactionEntryPayload[] = [];
+    for (const [index, entry] of entries.entries()) {
+      const hint = deriveTransactionValues(entry);
+      const missingValues = [entry.units, entry.nav, entry.amount].filter(Boolean).length < 2;
+      if (!hint.isValid || missingValues) {
+        setTxnError(`Transaction ${index + 1}: ${hint.error || "Enter at least two of Units, NAV, and Amount."}`);
+        return;
+      }
+      transactions.push({
+        txn_type: entry.type,
+        txn_date: entry.date,
+        units: entry.units || undefined,
+        nav: entry.nav || undefined,
+        amount: entry.amount || undefined,
+        notes: entry.notes || undefined,
+      });
     }
 
-    addTxnMutation.mutate({
-      scheme_code: schemeCodeNum,
-      txn_type: txnType,
-      txn_date: txnDate,
-      units: txnUnits ? txnUnits : undefined,
-      nav: txnNav ? txnNav : undefined,
-      amount: txnAmount ? txnAmount : undefined,
-      notes: txnNotes || undefined,
-    });
+    addTxnMutation.mutate({ code: schemeCode, transactions });
   };
 
   const handleEditSubmit = (e: React.FormEvent) => {
@@ -398,11 +432,7 @@ export default function PortfolioDetailPage({ params }: PageProps) {
 
   // Top-level Loading State
   if (isPortfolioLoading) {
-    return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-      </div>
-    );
+    return <WorkspaceLoading label="Loading portfolio…" />;
   }
 
   // Top-level Error State with Retry Button
@@ -439,7 +469,7 @@ export default function PortfolioDetailPage({ params }: PageProps) {
   const holdingsTotals = holdingsData?.totals;
 
   return (
-    <div className="space-y-8">
+    <div className="workspace-page min-w-0 space-y-5">
       {/* Top Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -450,7 +480,7 @@ export default function PortfolioDetailPage({ params }: PageProps) {
             <ArrowLeft className="h-4 w-4" />
             Back to Portfolios
           </Link>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">
+          <h1 className="workspace-title">
             {portfolio.name}
           </h1>
           {portfolio.description && (
@@ -460,7 +490,7 @@ export default function PortfolioDetailPage({ params }: PageProps) {
           )}
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="outline"
             onClick={() => setIsImportOpen(true)}
@@ -482,10 +512,27 @@ export default function PortfolioDetailPage({ params }: PageProps) {
         </div>
       </div>
 
+      <nav aria-label="Portfolio sections" className="flex gap-4 overflow-x-auto border-b">
+        <a className="workspace-tab" href="#holdings">Holdings</a>
+        <a className="workspace-tab" href="#transactions">Transactions</a>
+        <a className="workspace-tab" href="#sips">SIPs</a>
+        <a className="workspace-tab" href="#allocation">Allocation</a>
+        <a className="workspace-tab" href="#insights-heading">Insights</a>
+        <a className="workspace-tab" href="#imports">Excel history</a>
+      </nav>
+
       {/* Valuation & Summary Performance Cards */}
       {valuationData ? (
         <div className="space-y-6">
-          <ValuationCards totals={valuationData.totals} />
+          {savedTransactionCount !== null && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {savedTransactionCount} {savedTransactionCount === 1 ? "transaction" : "transactions"} recorded.
+            </p>
+          )}
+          <ValuationCards
+            totals={valuationData.totals}
+            hasSales={transactionsData?.items.some((txn) => txn.txn_type === "sell")}
+          />
           <ValueSeriesChart
             portfolioId={id}
             refreshKey={`${transactions.length}-${valuationData.totals.current_value}`}
@@ -545,7 +592,7 @@ export default function PortfolioDetailPage({ params }: PageProps) {
 
 
       {/* Target Asset Allocation Editor Card (Always Visible) */}
-      <Card>
+      <Card id="allocation">
         <CardHeader>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -754,12 +801,12 @@ export default function PortfolioDetailPage({ params }: PageProps) {
       </Card>
 
       {/* Asset Class Rebalancing Section */}
-      <RebalanceSection portfolioId={id} />
+      <div id="rebalancing"><RebalanceSection portfolioId={id} /></div>
 
       {/* Holdings Table (Average Cost Derived Positions) */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg font-semibold">Holdings</CardTitle>
+          <CardTitle id="holdings" className="text-lg font-semibold">Holdings</CardTitle>
           <CardDescription>
             Positions derived deterministically from the transaction ledger via the average cost method.
           </CardDescription>
@@ -866,7 +913,8 @@ export default function PortfolioDetailPage({ params }: PageProps) {
                         {formatInr(valItem?.current_value)}
                       </TableCell>
                       <TableCell className="text-right font-mono text-sm">
-                        {formatSignedGain(valItem?.unrealized_gain, valItem?.unrealized_gain_pct)}
+                        {valItem?.nav_source === "fallback_cost" ? "—"
+                          : formatSignedGain(valItem?.unrealized_gain, valItem?.unrealized_gain_pct)}
                       </TableCell>
                       <TableCell className="text-right font-mono text-sm">
                         <TooltipProvider>
@@ -898,13 +946,13 @@ export default function PortfolioDetailPage({ params }: PageProps) {
       </Card>
 
       {/* Systematic Investment Plans (SIPs) Section */}
-      <Card>
+      <Card id="sips">
         <CardHeader>
           <div className="flex items-center justify-between">
             <div>
-              <CardTitle className="text-lg font-semibold">
+              <h2 className="text-lg font-semibold leading-none tracking-tight">
                 Recurring Investments (SIPs)
-              </CardTitle>
+              </h2>
               <CardDescription>
                 Systematic investment plans that automatically execute monthly installments into the ledger.
               </CardDescription>
@@ -975,7 +1023,7 @@ export default function PortfolioDetailPage({ params }: PageProps) {
       </section>
 
       {/* Transaction Ledger Table */}
-      <Card>
+      <Card id="transactions">
         <CardHeader>
           <div className="flex items-center justify-between">
             <div>
@@ -1139,15 +1187,17 @@ export default function PortfolioDetailPage({ params }: PageProps) {
       </Card>
 
       {/* Import History */}
-      <ImportHistory portfolioId={id} />
+      <div id="imports"><ImportHistory portfolioId={id} /></div>
 
       {/* Add Transaction Dialog */}
-      <Dialog open={isAddTxnOpen} onOpenChange={setIsAddTxnOpen}>
-        <DialogContent className="max-w-lg">
+      <Dialog open={isAddTxnOpen} onOpenChange={(open) => {
+        if (!addTxnMutation.isPending) setIsAddTxnOpen(open);
+      }}>
+        <DialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Add Transaction</DialogTitle>
             <DialogDescription>
-              Record a buy or sell transaction. You may fill any two of Units, NAV, or Amount, and FolioPilot will derive the third.
+              Select a fund once and enter one or more buys or sells. Fill any two of units, NAV, or amount for each entry.
             </DialogDescription>
           </DialogHeader>
 
@@ -1159,199 +1209,139 @@ export default function PortfolioDetailPage({ params }: PageProps) {
               </Alert>
             )}
 
-            {/* Fund Selector */}
-            <div className="space-y-2">
-              <Label>Mutual Fund Scheme</Label>
-              {selectedFund ? (
-                <div className="flex items-center justify-between rounded-md border p-2 text-sm bg-muted/40">
-                  <div>
-                    <p className="font-medium">{selectedFund.name}</p>
-                    <p className="text-xs text-muted-foreground">
-                      Scheme Code: {selectedFund.scheme_code} • {selectedFund.amc}
-                    </p>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setSelectedFund(null)}
-                  >
-                    Change
-                  </Button>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  <div className="relative">
-                    <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                    <Input
-                      type="text"
-                      placeholder="Search scheme name or AMFI code..."
-                      value={fundSearch}
-                      onChange={(e) => setFundSearch(e.target.value)}
-                      className="pl-9"
-                    />
-                  </div>
-
-                  {isSearchingFunds && (
-                    <div className="py-2 text-center text-xs text-muted-foreground flex items-center justify-center gap-1">
-                      <Loader2 className="h-3 w-3 animate-spin" /> Searching...
-                    </div>
-                  )}
-
-                  {searchResults?.items && searchResults.items.length > 0 && (
-                    <div className="max-h-48 overflow-y-auto rounded-md border bg-popover text-popover-foreground shadow-sm divide-y">
-                      {searchResults.items.map((fund) => (
-                        <button
-                          key={fund.scheme_code}
-                          type="button"
-                          className="w-full text-left p-2 hover:bg-muted text-xs transition-colors"
-                          onClick={() => {
-                            setSelectedFund(fund);
-                            setFundSearch("");
-                          }}
-                        >
-                          <div className="font-medium text-foreground">
-                            {fund.name}
-                          </div>
-                          <div className="text-muted-foreground">
-                            AMFI: {fund.scheme_code} • {fund.amc}
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-
-                  <div className="pt-1">
-                    <Label className="text-xs text-muted-foreground">
-                      Or enter scheme code directly:
-                    </Label>
-                    <Input
-                      type="number"
-                      placeholder="e.g. 122639"
-                      value={manualSchemeCode}
-                      onChange={(e) => setManualSchemeCode(e.target.value)}
-                      className="mt-1"
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Type & Date */}
-            <div className="grid grid-cols-2 gap-4">
+            <fieldset disabled={addTxnMutation.isPending} className="min-w-0 space-y-4">
+              {/* Fund Selector */}
               <div className="space-y-2">
-                <Label>Transaction Type</Label>
-                <Select
-                  value={txnType}
-                  onValueChange={(val: "buy" | "sell") => setTxnType(val)}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="buy">BUY</SelectItem>
-                    <SelectItem value="sell">SELL</SelectItem>
-                  </SelectContent>
-                </Select>
+                <Label>Mutual Fund Scheme</Label>
+                {selectedFund ? (
+                  <div className="flex items-center justify-between rounded-md border p-2 text-sm bg-muted/40">
+                    <div>
+                      <p className="font-medium">{selectedFund.name}</p>
+                      <p className="text-xs text-muted-foreground">
+                        Scheme Code: {selectedFund.scheme_code} • {selectedFund.amc}
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setSelectedFund(null);
+                        setManualSchemeCode("");
+                        clearSuggestedNavs();
+                      }}
+                    >
+                      Change
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <div className="relative">
+                      <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                      <Input
+                        type="text"
+                        placeholder="Search scheme name or AMFI code..."
+                        value={fundSearch}
+                        onChange={(e) => setFundSearch(e.target.value)}
+                        className="pl-9"
+                      />
+                    </div>
+
+                    {isSearchingFunds && (
+                      <div className="py-2 text-center text-xs text-muted-foreground flex items-center justify-center gap-1">
+                        <Loader2 className="h-3 w-3 animate-spin" /> Searching...
+                      </div>
+                    )}
+
+                    {searchResults?.items && searchResults.items.length > 0 && (
+                      <div className="max-h-48 overflow-y-auto rounded-md border bg-popover text-popover-foreground shadow-sm divide-y">
+                        {searchResults.items.map((fund) => (
+                          <button
+                            key={fund.scheme_code}
+                            type="button"
+                            className="w-full text-left p-2 hover:bg-muted text-xs transition-colors"
+                            onClick={() => {
+                              setSelectedFund(fund);
+                              clearSuggestedNavs();
+                              setFundSearch("");
+                            }}
+                          >
+                            <div className="font-medium text-foreground">
+                              {fund.name}
+                            </div>
+                            <div className="text-muted-foreground">
+                              AMFI: {fund.scheme_code} • {fund.amc}
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="pt-1">
+                      <Label className="text-xs text-muted-foreground">
+                        Or enter scheme code directly:
+                      </Label>
+                      <Input
+                        type="number"
+                        placeholder="e.g. 122639"
+                        value={manualSchemeCode}
+                        onChange={(e) => {
+                          setManualSchemeCode(e.target.value);
+                          clearSuggestedNavs();
+                        }}
+                        className="mt-1"
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
 
-              <div className="space-y-2">
-                <Label>Date</Label>
-                <Input
-                  type="date"
-                  value={txnDate}
-                  max={todayIso}
-                  onChange={(e) => setTxnDate(e.target.value)}
-                  required
+              {entries.map((entry, index) => (
+                <TransactionEntryFields
+                  key={entry.id}
+                  entry={entry}
+                  number={index + 1}
+                  today={todayIso}
+                  schemeCode={schemeCode}
+                  latestNav={selectedFund?.latest_nav_date === entry.date && selectedFund.latest_nav != null
+                    ? String(selectedFund.latest_nav) : null}
+                  onChange={(changes) => setEntries((previous) => previous.map((row) =>
+                    row.id === entry.id ? { ...row, ...changes } : row))}
+                  onRemove={entries.length > 1
+                    ? () => setEntries((previous) => previous.filter((row) => row.id !== entry.id))
+                    : undefined}
                 />
+              ))}
+
+              <Button
+                type="button"
+                variant="outline"
+                disabled={entries.length >= 50}
+                onClick={() => {
+                  const entry = newTransactionDraft(nextEntryId.current++, todayIso);
+                  setEntries((previous) => [...previous, entry]);
+                }}
+              >
+                <Plus className="mr-2 h-4 w-4" /> Add another transaction
+              </Button>
+              <div aria-label="Transaction totals" className="grid gap-3 rounded-lg border bg-muted/30 p-3 text-sm sm:grid-cols-3">
+                <div>Total purchases <strong className="block">{formatInr(buyTotal.toFixed(2))}</strong></div>
+                <div>Total sales <strong className="block">{formatInr(sellTotal.toFixed(2))}</strong></div>
+                <div>Net invested <strong className="block">{formatInr(buyTotal.minus(sellTotal).toFixed(2))}</strong></div>
               </div>
-            </div>
-
-            {/* Math Inputs: Any 2 of 3 */}
-            <div className="space-y-3 rounded-lg border p-3 bg-muted/20">
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span className="font-medium text-foreground">
-                  Transaction Values
-                </span>
-                <span className="flex items-center gap-1">
-                  <HelpCircle className="h-3.5 w-3.5" /> Any two required
-                </span>
-              </div>
-
-              <div className="grid grid-cols-3 gap-3">
-                <div className="space-y-1">
-                  <Label htmlFor="txn-units" className="text-xs">Units</Label>
-                  <Input
-                    id="txn-units"
-                    type="number"
-                    step="0.0001"
-                    placeholder="0.0000"
-                    value={txnUnits}
-                    onChange={(e) => setTxnUnits(e.target.value)}
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <Label htmlFor="txn-nav" className="text-xs">NAV (₹)</Label>
-                  <Input
-                    id="txn-nav"
-                    type="number"
-                    step="0.00000001"
-                    placeholder="0.0000"
-                    value={txnNav}
-                    onChange={(e) => setTxnNav(e.target.value)}
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <Label htmlFor="txn-amount" className="text-xs">Amount (₹)</Label>
-                  <Input
-                    id="txn-amount"
-                    type="number"
-                    step="0.01"
-                    placeholder="0.00"
-                    value={txnAmount}
-                    onChange={(e) => setTxnAmount(e.target.value)}
-                  />
-                </div>
-              </div>
-
-              {/* Dynamic Live Hint */}
-              {hintResult.hintMessage && (
-                <div
-                  className={`text-xs p-2 rounded ${
-                    hintResult.isValid
-                      ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                      : "bg-destructive/10 text-destructive"
-                  }`}
-                >
-                  {hintResult.hintMessage}
-                </div>
-              )}
-            </div>
-
-            {/* Notes */}
-            <div className="space-y-2">
-              <Label>Notes (Optional)</Label>
-              <Input
-                type="text"
-                placeholder="e.g. Monthly SIP or Rebalancing"
-                value={txnNotes}
-                onChange={(e) => setTxnNotes(e.target.value)}
-              />
-            </div>
-
+            </fieldset>
             <DialogFooter className="pt-2">
               <Button
                 type="button"
                 variant="outline"
+                disabled={addTxnMutation.isPending}
                 onClick={() => setIsAddTxnOpen(false)}
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
-                disabled={addTxnMutation.isPending || !hintResult.isValid}
+                disabled={addTxnMutation.isPending}
               >
                 {addTxnMutation.isPending ? (
                   <>
@@ -1359,7 +1349,7 @@ export default function PortfolioDetailPage({ params }: PageProps) {
                     Recording...
                   </>
                 ) : (
-                  "Record Transaction"
+                  entries.length === 1 ? "Record Transaction" : `Record ${entries.length} Transactions`
                 )}
               </Button>
             </DialogFooter>

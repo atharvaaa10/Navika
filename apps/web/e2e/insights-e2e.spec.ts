@@ -95,8 +95,8 @@ test.describe("Phase 10 Insights and Goal Probability Flow", () => {
     await page.getByLabel("Manual Monthly SIP (₹)").fill("10000");
     await page.getByRole("dialog").getByRole("button", { name: "Create Goal" }).click();
 
-    await expect(page.getByText("Phase 10 Target Goal")).toBeVisible({ timeout: 10000 });
-    await page.click('button:has-text("Probability")');
+    await expect(page.getByRole("heading", { name: "Phase 10 Target Goal" })).toBeVisible({ timeout: 10000 });
+    await page.getByRole("link", { name: "Probability", exact: true }).click();
     await expect(page.getByText(/Illustrative assumptions, not a forecast/i)).toBeVisible();
 
     await page.click('button:has-text("Custom Return")');

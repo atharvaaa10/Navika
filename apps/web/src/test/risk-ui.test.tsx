@@ -71,7 +71,7 @@ describe("Risk UI Components", () => {
       render(<RiskPage />);
 
       await waitFor(() => {
-        expect(screen.getByText("Portfolio Risk Scoring")).toBeInTheDocument();
+        expect(screen.getByRole("heading", { name: "Risk & Allocation" })).toBeInTheDocument();
       });
 
       // Factor breakdown titles

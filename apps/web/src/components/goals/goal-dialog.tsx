@@ -318,7 +318,7 @@ export function GoalDialog({
                 placeholder="0.00"
               />
               <span className="text-[11px] text-muted-foreground">
-                External recurring contributions outside FolioPilot
+                External recurring contributions outside Navika
               </span>
             </div>
           </div>

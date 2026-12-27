@@ -34,8 +34,8 @@ describe("Funds & NAV SSR hydration safety", () => {
   it("renderToString of /funds page renders cleanly without clock patterns or errors", () => {
     const queryClient = createTestQueryClient();
     queryClient.setQueryData(
-      ["funds-search", "", "", "", "", 0],
-      fundsSearchFixture,
+      ["funds-search", "", "", "", ""],
+      { pages: [fundsSearchFixture], pageParams: [0] },
     );
 
     const html = renderToString(

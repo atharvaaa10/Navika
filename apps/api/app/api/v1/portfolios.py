@@ -23,6 +23,7 @@ from app.schemas.portfolio import (
 from app.schemas.transaction import (
     HoldingsListResponse,
     PortfolioDetailResponse,
+    TransactionBatchCreate,
     TransactionCreate,
     TransactionListResponse,
     TransactionResponse,
@@ -276,6 +277,27 @@ async def add_transaction(
         user_id=current_user.id,
     )
     return SuccessEnvelope(data=_to_transaction_response(saved_txn))
+
+
+@router.post(
+    "/{portfolio_id}/transactions/batch",
+    response_model=SuccessEnvelope[TransactionListResponse],
+    status_code=status.HTTP_201_CREATED,
+)
+async def add_transaction_batch(
+    portfolio_id: UUID,
+    payload: TransactionBatchCreate,
+    current_user: CurrentUser,
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    now: Annotated[datetime, Depends(get_clock)],
+) -> SuccessEnvelope[TransactionListResponse]:
+    """Save every entry for the selected fund in a single database transaction."""
+    created = await TransactionService.add_fund_transactions(
+        session, portfolio_id, current_user.id, payload.scheme_code, payload.transactions, now
+    )
+    items = [_to_transaction_response(txn) for txn in created]
+    await session.commit()
+    return SuccessEnvelope(data=TransactionListResponse(items=items))
 
 
 @router.get(

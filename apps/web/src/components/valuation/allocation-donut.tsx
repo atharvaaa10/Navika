@@ -11,18 +11,20 @@ import type { AssetClassAllocationItem } from "@/lib/schemas/contract";
 const emptySubscribe = () => () => {};
 
 const ASSET_CLASS_COLORS: Record<string, string> = {
-  equity: "#2563eb",
-  debt: "#16a34a",
-  gold: "#ca8a04",
-  hybrid: "#9333ea",
-  other: "#64748b",
+  equity: "#2c7465",
+  debt: "#ba694e",
+  gold: "#ba8829",
+  hybrid: "#5c7690",
+  other: "#7a6c82",
 };
 
 interface AllocationDonutProps {
   items: AssetClassAllocationItem[];
 }
 
-export function AllocationDonut({ items }: AllocationDonutProps): React.JSX.Element {
+export function AllocationDonut({
+  items,
+}: AllocationDonutProps): React.JSX.Element {
   const isMounted = useSyncExternalStore(
     emptySubscribe,
     () => true,
@@ -48,7 +50,9 @@ export function AllocationDonut({ items }: AllocationDonutProps): React.JSX.Elem
     return (
       <Card>
         <CardHeader>
-          <CardTitle className="text-base font-semibold">Asset Class Allocation</CardTitle>
+          <CardTitle className="text-base font-semibold">
+            Asset Class Allocation
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <div className="flex h-56 w-full items-center justify-center rounded-lg border border-border bg-muted/20">
@@ -65,11 +69,15 @@ export function AllocationDonut({ items }: AllocationDonutProps): React.JSX.Elem
     return (
       <Card>
         <CardHeader>
-          <CardTitle className="text-base font-semibold">Asset Class Allocation</CardTitle>
+          <CardTitle className="text-base font-semibold">
+            Asset Class Allocation
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <div className="flex h-56 w-full items-center justify-center rounded-lg border border-border bg-muted/10">
-            <p className="text-sm text-muted-foreground">No active allocation data.</p>
+            <p className="text-sm text-muted-foreground">
+              No active allocation data.
+            </p>
           </div>
         </CardContent>
       </Card>
@@ -79,13 +87,19 @@ export function AllocationDonut({ items }: AllocationDonutProps): React.JSX.Elem
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base font-semibold">Asset Class Allocation</CardTitle>
+        <CardTitle className="text-base font-semibold">
+          Asset Class Allocation
+        </CardTitle>
       </CardHeader>
       <CardContent>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
           {/* Donut chart */}
           <div className="h-56 w-full">
-            <ResponsiveContainer width="100%" height="100%">
+            <ResponsiveContainer
+              width="100%"
+              height="100%"
+              initialDimension={{ width: 280, height: 224 }}
+            >
               <PieChart>
                 <Pie
                   data={chartData}
@@ -120,7 +134,10 @@ export function AllocationDonut({ items }: AllocationDonutProps): React.JSX.Elem
           <div className="space-y-3">
             <div className="divide-y divide-border text-sm">
               {chartData.map((item) => (
-                <div key={item.asset_class} className="flex items-center justify-between py-2">
+                <div
+                  key={item.asset_class}
+                  className="flex items-center justify-between py-2"
+                >
                   <div className="flex items-center gap-2">
                     <span
                       className="h-3 w-3 rounded-full flex-shrink-0"
@@ -129,8 +146,12 @@ export function AllocationDonut({ items }: AllocationDonutProps): React.JSX.Elem
                     <span className="font-medium">{item.name}</span>
                   </div>
                   <div className="text-right">
-                    <span className="font-mono text-sm font-semibold">{formatInr(item.current_value)}</span>
-                    <span className="text-xs text-muted-foreground ml-2">({formatPercent(item.percent)})</span>
+                    <span className="font-mono text-sm font-semibold">
+                      {formatInr(item.current_value)}
+                    </span>
+                    <span className="text-xs text-muted-foreground ml-2">
+                      ({formatPercent(item.percent)})
+                    </span>
                   </div>
                 </div>
               ))}

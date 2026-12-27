@@ -35,6 +35,7 @@ import {
 interface DocumentsTableProps {
   documents: DocumentSummary[];
   embeddingConfigured: boolean;
+  browserIndexingId?: string;
   retryingId: string | null;
   deletingId: string | null;
   highlightedId?: string | null;
@@ -135,6 +136,7 @@ function EmbeddingBadge({
 export function DocumentsTable({
   documents,
   embeddingConfigured,
+  browserIndexingId,
   retryingId,
   deletingId,
   highlightedId,
@@ -164,7 +166,7 @@ export function DocumentsTable({
               <TableHead>As of</TableHead>
               <TableHead className="text-right">Pages / Chunks</TableHead>
               <TableHead>Status</TableHead>
-              <TableHead>Vectors</TableHead>
+              <TableHead>Semantic search</TableHead>
               <TableHead className="text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
@@ -221,7 +223,16 @@ export function DocumentsTable({
                     <StatusBadge status={doc.status} />
                   </TableCell>
                   <TableCell>
-                    <EmbeddingBadge embeddingStatus={doc.embedding_status} />
+                    {browserIndexingId === doc.id ? (
+                      <Badge variant="outline" className="gap-1 whitespace-nowrap">
+                        <Loader2 className="size-3 animate-spin motion-reduce:animate-none" />
+                        {doc.browser_chunks_embedded ?? 0}/{doc.chunk_count} passages
+                      </Badge>
+                    ) : doc.browser_chunks_embedded ? (
+                      <Badge variant="secondary" className="whitespace-nowrap">
+                        {doc.browser_chunks_embedded >= doc.chunk_count ? "Indexed" : "Partially indexed"}
+                      </Badge>
+                    ) : <EmbeddingBadge embeddingStatus={doc.embedding_status} />}
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-1.5">

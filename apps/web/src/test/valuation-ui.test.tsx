@@ -26,7 +26,7 @@ describe("Valuation UI Components and Helpers", () => {
         "No transactions in scope."
       );
       expect(getXirrMessage({ ...baseResult, reason: "NO_NAV_DATA" })).toBe(
-        "No live NAV data available for open positions."
+        "No official NAV data available for open positions."
       );
       expect(getXirrMessage({ ...baseResult, reason: "INSUFFICIENT_FLOWS" })).toBe(
         "At least two distinct cash flow dates with inflows and outflows required."

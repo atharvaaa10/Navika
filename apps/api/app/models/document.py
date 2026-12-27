@@ -15,6 +15,7 @@ from sqlalchemy import (
     Index,
     Integer,
     LargeBinary,
+    SmallInteger,
     Text,
     UniqueConstraint,
     func,
@@ -132,6 +133,8 @@ class DocumentChunk(Base, UUIDPrimaryKeyMixin):
     )
     embedding: Mapped[Any] = mapped_column(Vector(), nullable=True)
     embedding_model: Mapped[str | None] = mapped_column(Text, nullable=True)
+    browser_embedding: Mapped[Any] = mapped_column(Vector(384), nullable=True)
+    browser_embedding_model: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
@@ -152,6 +155,18 @@ class DocumentChunk(Base, UUIDPrimaryKeyMixin):
             postgresql_using="gin",
         ),
     )
+
+
+class DocumentBrowserPassage(Base):
+    """Browser vectors for smaller passages within a citable document chunk."""
+
+    __tablename__ = "document_browser_passages"
+
+    chunk_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("document_chunks.id", ondelete="CASCADE"), primary_key=True
+    )
+    position: Mapped[int] = mapped_column(SmallInteger, primary_key=True)
+    embedding: Mapped[Any] = mapped_column(Vector(384), nullable=False)
 
 
 class DocumentUpload(Base):

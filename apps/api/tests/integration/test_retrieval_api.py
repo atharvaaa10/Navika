@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.ai.embeddings import EmbeddingError, EmbeddingResult, FakeEmbedder
 from app.api.deps import get_embedding_client
 from app.api.v1.documents import get_task_dispatcher
+from app.core.constants import BROWSER_EMBEDDING_DIMENSIONS, BROWSER_EMBEDDING_MODEL
 from app.core.synthetic_funds import SYNTHETIC_DEBT_FUND, SYNTHETIC_VALUATION_FUND
 from app.services.ingest_service import IngestService
 
@@ -170,3 +171,67 @@ async def test_retrieval_expected_questions_keyword_hybrid_degradation_and_isola
                 test_app.dependency_overrides.pop(dep, None)
             else:
                 test_app.dependency_overrides[dep] = prev
+
+
+@pytest.mark.asyncio
+async def test_browser_embeddings_match_focused_passages_and_stay_account_scoped(
+    client: AsyncClient,
+    test_session: AsyncSession,
+) -> None:
+    owner = await _reg(client, "browser_owner@example.com")
+    stranger = await _reg(client, "browser_reader@example.com")
+    test_app = cast(FastAPI, client._transport.app)  # type: ignore[attr-defined]
+    test_app.dependency_overrides[get_task_dispatcher] = lambda: _NoopDispatcher()
+    test_app.dependency_overrides[get_embedding_client] = lambda: None
+
+    try:
+        pdf = (FIXTURES_DIR / "synthetic-growth-factsheet.pdf").read_bytes()
+        uploaded = await client.post(
+            "/api/v1/documents",
+            headers=owner,
+            files={"file": ("growth.pdf", pdf, "application/pdf")},
+        )
+        assert uploaded.status_code == 202
+        document_id = uploaded.json()["data"]["id"]
+        await IngestService.process_document(test_session, UUID(document_id))
+
+        index_path = f"/api/v1/documents/{document_id}/browser-embeddings"
+        pending = await client.get(index_path, headers=owner)
+        assert pending.headers["cache-control"] == "no-store"
+        target = next(
+            item for item in pending.json()["data"]["items"] if "365 days" in item["text"]
+        )
+        match = [1.0] + [0.0] * (BROWSER_EMBEDDING_DIMENSIONS - 1)
+        different = [0.0, 1.0] + [0.0] * (BROWSER_EMBEDDING_DIMENSIONS - 2)
+        index_payload = {
+            "model": BROWSER_EMBEDDING_MODEL,
+            "items": [{"chunk_id": target["id"], "vector": different, "passages": [match]}],
+        }
+
+        assert (await client.get(index_path, headers=stranger)).status_code == 404
+        assert (
+            await client.put(index_path, headers=stranger, json=index_payload)
+        ).status_code == 404
+        bad = {**index_payload, "items": [{"chunk_id": target["id"], "vector": [0.0] * len(match)}]}
+        assert (await client.put(index_path, headers=owner, json=bad)).status_code == 422
+        for _ in range(2):
+            saved = await client.put(index_path, headers=owner, json=index_payload)
+            assert saved.status_code == 200
+            assert saved.json()["data"]["chunks_embedded"] == 1
+
+        query: dict[str, object] = {"query": "premature liquidation charge"}
+        keyword = await client.post("/api/v1/documents/search", headers=owner, json=query)
+        assert keyword.json()["data"]["reason"] == "NO_RELEVANT_DOCUMENTS"
+        query["browser_embedding"] = {"model": BROWSER_EMBEDDING_MODEL, "vector": match}
+        hybrid = await client.post("/api/v1/documents/search", headers=owner, json=query)
+        result = hybrid.json()["data"]
+        assert result["retrieval_mode"] == "hybrid"
+        assert result["passages"][0]["page"] == 1
+        assert "365 days" in result["passages"][0]["text"]
+
+        for headers, payload in ((stranger, query), (owner, {**query, "doc_type": "other"})):
+            hidden = await client.post("/api/v1/documents/search", headers=headers, json=payload)
+            assert hidden.json()["data"]["reason"] == "NO_DOCUMENTS"
+    finally:
+        test_app.dependency_overrides.pop(get_task_dispatcher, None)
+        test_app.dependency_overrides.pop(get_embedding_client, None)

@@ -22,9 +22,11 @@ test.describe("Phase 8 Document RAG & Grounded Citations E2E Flow", () => {
     await expect(page).toHaveURL(/\/dashboard/, { timeout: 15000 });
 
     // 2. Navigate to Documents page
-    await page.click('a[href="/documents"]');
+    await page.goto("/documents");
     await expect(page).toHaveURL(/\/documents/);
     await expect(page.getByText(/Fund Documents & Factsheets/i)).toBeVisible();
+
+    await page.getByRole("button", { name: "Upload PDF factsheet" }).click();
 
     // 3. Reject non-PDF .txt renamed .pdf client/server cleanly
     await page.setInputFiles("#document-file-input", {
@@ -51,6 +53,7 @@ test.describe("Phase 8 Document RAG & Grounded Citations E2E Flow", () => {
       page.getByRole("row", { name: /Synthetic Growth Factsheet/i }),
     ).toBeVisible({ timeout: 15000 });
 
+    await page.getByRole("button", { name: "Upload PDF factsheet" }).click();
     await page.setInputFiles(
       "#document-file-input",
       path.join(DOCS_FIXTURES_DIR, "synthetic-debt-factsheet.pdf"),
@@ -83,14 +86,14 @@ test.describe("Phase 8 Document RAG & Grounded Citations E2E Flow", () => {
 
     // 5. Search directly on /documents
     await page.fill("#doc-search-query", "exit load");
-    await page.click('button:has-text("Search")');
+    await page.locator("#doc-search-query").press("Enter");
     await expect(page.getByTestId("document-search-results")).toContainText(
       /365 days|Nil/i,
       { timeout: 15000 },
     );
 
     // 6. Navigate to /assistant and verify RAG Q&A + citations + refusal
-    await page.click('a[href="/assistant"]');
+    await page.getByRole("navigation", { name: "More sections" }).getByRole("link", { name: "AI Assistant" }).click();
     await expect(page).toHaveURL(/\/assistant/);
     await page.click('button:has-text("+ New Chat")');
 
@@ -127,7 +130,7 @@ test.describe("Phase 8 Document RAG & Grounded Citations E2E Flow", () => {
     });
 
     // 8. Return to /documents, delete Growth Factsheet
-    await page.click('a[href="/documents"]');
+    await page.goto("/documents");
     await expect(page).toHaveURL(/\/documents/);
     const growthRowAgain = page.getByRole("row", {
       name: /Synthetic Growth Factsheet/i,
@@ -139,7 +142,7 @@ test.describe("Phase 8 Document RAG & Grounded Citations E2E Flow", () => {
     await expect(growthRowAgain).toBeHidden({ timeout: 15000 });
 
     // 9. Return to /assistant -> stored citation snippet survives document deletion
-    await page.click('a[href="/assistant"]');
+    await page.getByRole("navigation", { name: "More sections" }).getByRole("link", { name: "AI Assistant" }).click();
     await expect(page).toHaveURL(/\/assistant/);
     await expect(page.getByTestId("assistant-citations")).toBeVisible({
       timeout: 15000,

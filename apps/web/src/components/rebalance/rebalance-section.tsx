@@ -206,6 +206,21 @@ export function RebalanceSection({ portfolioId }: RebalanceSectionProps) {
           </Button>
         </CardHeader>
         <CardContent className="space-y-6">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-label="Current versus target allocation">
+            {data.rows.map((row) => (
+              <div key={row.asset_class} className="workspace-subtle rounded-md border p-3 text-sm">
+                <p className="font-semibold capitalize">{row.asset_class}</p>
+                <div className="workspace-number mt-1 flex flex-wrap justify-between gap-1 text-xs text-muted-foreground">
+                  <span>Current {formatPercent(row.current_pct)}</span>
+                  {row.has_target && <span>Target {formatPercent(row.target_pct)}</span>}
+                </div>
+                <div aria-hidden="true" className="relative mt-2 h-2 rounded-full bg-border">
+                  <div className="h-2 rounded-full bg-primary" style={{ width: formatPercent(Math.max(0, Math.min(100, Number(row.current_pct)))) }} />
+                  {row.has_target && <span className="absolute -top-0.5 h-3 w-0.5 -translate-x-1/2 rounded bg-[var(--navika-teak)]" style={{ left: formatPercent(Math.max(0, Math.min(100, Number(row.target_pct)))) }} />}
+                </div>
+              </div>
+            ))}
+          </div>
           {/* Allocation Comparison Table */}
           <Table>
             <TableHeader>

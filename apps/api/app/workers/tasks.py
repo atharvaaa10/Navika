@@ -7,6 +7,7 @@ from typing import Any
 from uuid import UUID
 
 from celery import Task
+from celery.signals import worker_ready
 from redis.asyncio import ConnectionPool, Redis
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
@@ -34,6 +35,7 @@ logger = get_logger("workers.tasks")
 
 LOCK_KEY_AMFI_SYNC = "lock:sync_amfi_nav"
 LOCK_TIMEOUT_AMFI_SYNC = 900  # 15 minutes
+AMFI_STARTUP_CATCHUP_AGE = timedelta(hours=18)
 
 LOCK_KEY_SIP_EXECUTION = "lock:execute_due_sip_installments"
 LOCK_TIMEOUT_SIP_EXECUTION = 600  # 10 minutes
@@ -103,6 +105,8 @@ async def _async_sync_amfi_nav(
     db_url: str | None = None,
     redis_url: str | None = None,
     amfi_client: AmfiClient | None = None,
+    *,
+    only_if_overdue: bool = False,
 ) -> dict[str, Any]:
     """Execute AMFI NAV synchronization with distributed locking and standalone session."""
     target_db = _get_target_db_url(db_url)
@@ -131,6 +135,8 @@ async def _async_sync_amfi_nav(
         )
 
         if owner_token is None:
+            if only_if_overdue:
+                return {"status": "skipped", "reason": "lock_held"}
             # Another sync is actively in progress: exit as skipped and record run
             logger.info("AMFI sync skipped: lock held by another worker")
             async with session_factory() as session:
@@ -148,9 +154,18 @@ async def _async_sync_amfi_nav(
             return {"status": "skipped", "reason": "lock_held"}
 
         async with session_factory() as session:
+            if only_if_overdue:
+                _, last_success = await SyncRunRepository.get_last_amfi_run_status(session)
+                if (
+                    last_success
+                    and datetime.now(UTC) - last_success.started_at < AMFI_STARTUP_CATCHUP_AGE
+                ):
+                    return {"status": "skipped", "reason": "recent_success"}
+
             run = await sync_amfi_funds_and_nav(
                 session,
                 amfi_client=amfi_client,
+                retry_fetch_error=True,
             )
             return {
                 "status": run.status,
@@ -178,10 +193,18 @@ def sync_amfi_nav(
     self: Task,
     db_url: str | None = None,
     redis_url: str | None = None,
+    *,
+    only_if_overdue: bool = False,
 ) -> dict[str, Any]:
     """Celery task to run daily AMFI NAV sync with retries on network failures."""
     try:
-        return asyncio.run(_async_sync_amfi_nav(db_url=db_url, redis_url=redis_url))
+        return asyncio.run(
+            _async_sync_amfi_nav(
+                db_url=db_url,
+                redis_url=redis_url,
+                only_if_overdue=only_if_overdue,
+            )
+        )
     except AmfiFetchError as exc:
         logger.warning(
             "AMFI fetch error during celery task execution; scheduling retry",
@@ -189,6 +212,14 @@ def sync_amfi_nav(
             error=str(exc),
         )
         raise self.retry(exc=exc) from exc
+
+
+def enqueue_amfi_startup_catchup(**_: Any) -> None:
+    """Catch up after downtime using the same guarded sync as scheduled runs."""
+    sync_amfi_nav.apply_async(kwargs={"only_if_overdue": True}, countdown=15, expires=900)
+
+
+worker_ready.connect(enqueue_amfi_startup_catchup)
 
 
 async def _async_backfill_nav_history(

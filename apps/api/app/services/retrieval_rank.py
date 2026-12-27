@@ -146,6 +146,10 @@ def apply_relevance_gate(
         searchable_text = f"{cand.section} {cand.content}" if cand.section else cand.content
         c_tokens = set(tokenize_retrieval_text(searchable_text))
         overlap = compute_keyword_overlap(q_set, c_tokens)
+        if overlap < min_keyword_overlap and cand.keyword_rank is not None:
+            names = set(tokenize_retrieval_text(f"{cand.title} {cand.fund_name or ''}"))
+            if q_set and q_set <= names:
+                overlap = 1.0
         cos = cand.cosine_similarity
 
         passes_kw = overlap >= min_keyword_overlap

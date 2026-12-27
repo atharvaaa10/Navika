@@ -17,8 +17,6 @@ import {
   GoalDraftResponseSchema,
   SSEResult,
   SSEResultSchema,
-  UsageSummaryResponse,
-  UsageSummaryResponseSchema,
   validateContract,
 } from "./schemas/contract";
 
@@ -88,13 +86,6 @@ export async function deleteAllConversations(): Promise<number> {
     method: "DELETE",
   });
   return res.deleted_count || 0;
-}
-
-export async function getAssistantUsage(): Promise<UsageSummaryResponse> {
-  const raw = await apiClient<unknown>("/api/v1/assistant/usage", {
-    method: "GET",
-  });
-  return validateContract(UsageSummaryResponseSchema, raw, "GET /assistant/usage");
 }
 
 export async function parseGoalDescription(text: string): Promise<GoalDraftResponse> {

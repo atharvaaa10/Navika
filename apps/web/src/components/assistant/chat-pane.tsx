@@ -1,13 +1,14 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { LocalTime } from "@/components/ui/local-time";
 import { Button } from "@/components/ui/button";
 import { AssistantMessage } from "@/lib/schemas/contract";
 import { CitationsList } from "@/components/assistant/citations-list";
 
 const ASSISTANT_MAX_CHARS = 2000;
 const ASSISTANT_DISCLAIMER =
-  "FolioPilot Assistant provides educational and analytical information only, not financial advice. Verify all calculations before investing.";
+  "Navika Assistant provides educational and analytical information only.";
 
 function formatToolLabel(name: string): string {
   switch (name) {
@@ -40,6 +41,7 @@ interface ChatPaneProps {
   onSendMessage: (content: string) => Promise<void>;
   onStopStreaming: () => void;
   loading?: boolean;
+  onNewChat?: () => void;
 }
 
 export function ChatPane({
@@ -51,15 +53,15 @@ export function ChatPane({
   onSendMessage,
   onStopStreaming,
   loading = false,
+  onNewChat,
 }: ChatPaneProps) {
   const [input, setInput] = useState("");
   const [expandedTools, setExpandedTools] = useState<Record<string, boolean>>({});
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (typeof messagesEndRef.current?.scrollIntoView === "function") {
-      messagesEndRef.current.scrollIntoView({ behavior: "smooth" });
-    }
+    const container = scrollRef.current;
+    if (container) container.scrollTop = container.scrollHeight;
   }, [messages, streamingText, streamingTool]);
 
   const toggleTool = (toolKey: string) => {
@@ -77,7 +79,7 @@ export function ChatPane({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey) {
+    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
       handleSubmit(e);
     }
@@ -87,11 +89,11 @@ export function ChatPane({
     return (
       <div className="flex h-full flex-col items-center justify-center p-8 text-center text-muted-foreground">
         <div className="max-w-md space-y-2">
-          <h3 className="text-lg font-semibold text-foreground">Welcome to FolioPilot Assistant</h3>
+          <h3 className="font-display text-3xl font-medium text-foreground">Welcome to Navika Assistant</h3>
           <p className="text-sm">
-            Select a conversation from the left or create a new chat to ask about your mutual fund
-            portfolio, valuations, drift, risk score, or financial goals.
+            Ask about your holdings, portfolio returns, goals, or uploaded factsheets.
           </p>
+          {onNewChat && <Button type="button" onClick={onNewChat} disabled={loading} className="mt-3">Start a conversation</Button>}
         </div>
       </div>
     );
@@ -100,9 +102,19 @@ export function ChatPane({
   const charsLeft = ASSISTANT_MAX_CHARS - input.length;
 
   return (
-    <div className="flex h-full flex-col bg-background">
+    <div className="flex h-full min-h-0 flex-col bg-card">
       {/* Scrollable messages container */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4">
+      <div ref={scrollRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4">
+        {messages.length === 0 && !loading && !isStreaming && (
+          <div className="space-y-3 p-2 text-sm text-muted-foreground">
+            <p>Try asking about your own portfolio or an uploaded document.</p>
+            <div className="flex flex-wrap gap-2">
+              {["What is my portfolio worth?", "What is driving my allocation?", "What does my factsheet say about exit load?"].map((prompt) => (
+                <Button key={prompt} type="button" variant="outline" size="sm" onClick={() => setInput(prompt)} className="h-auto min-h-8 whitespace-normal py-1 text-left">{prompt}</Button>
+              ))}
+            </div>
+          </div>
+        )}
         {messages.map((msg, idx) => {
           const isUser = msg.role === "user";
           return (
@@ -111,9 +123,9 @@ export function ChatPane({
               className={`flex flex-col ${isUser ? "items-end" : "items-start"}`}
             >
               <div
-                className={`max-w-[85%] rounded-lg px-4 py-2.5 shadow-sm text-sm ${
+                className={`max-w-[90%] break-words rounded-lg px-4 py-2.5 text-sm ${
                   isUser
-                    ? "bg-primary text-primary-foreground"
+                    ? "bg-secondary text-foreground"
                     : "bg-muted border border-border text-foreground"
                 }`}
               >
@@ -183,7 +195,7 @@ export function ChatPane({
                 )}
               </div>
               <span className="mt-1 px-1 text-[10px] text-muted-foreground">
-                {isUser ? "You" : "Assistant"} • {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                {isUser ? "You" : "Assistant"} • <LocalTime timestamp={msg.created_at} formatOptions={{ hour: "2-digit", minute: "2-digit" }} />
               </span>
             </div>
           );
@@ -213,7 +225,6 @@ export function ChatPane({
           </div>
         )}
 
-        <div ref={messagesEndRef} />
       </div>
 
       {/* Persistent Disclaimer */}
@@ -230,7 +241,8 @@ export function ChatPane({
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
               disabled={isStreaming || loading}
-              placeholder="Ask about your portfolio, valuation, drift, risk score, or goals (Enter to send, Shift+Enter for newline)..."
+              aria-label="Message Navika Assistant"
+              placeholder="Ask about your holdings, XIRR, goals, or factsheets?"
               rows={2}
               maxLength={ASSISTANT_MAX_CHARS}
               className="w-full resize-none rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"

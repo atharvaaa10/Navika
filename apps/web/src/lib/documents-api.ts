@@ -1,5 +1,7 @@
 import { apiClient, ApiError } from "@/lib/api";
 import {
+  BrowserIndexBatchSchema,
+  BrowserIndexProgressSchema,
   DocumentChunkListResponse,
   DocumentChunkListResponseSchema,
   DocumentListResponse,
@@ -89,6 +91,12 @@ export interface DocumentSearchPayload {
   scheme_code?: number;
   doc_type?: "factsheet" | "scheme_document" | "other";
   limit?: number;
+  browser_embedding?: BrowserQueryEmbedding;
+}
+
+export interface BrowserQueryEmbedding {
+  model: string;
+  vector: number[];
 }
 
 export const documentsApi = {
@@ -173,6 +181,25 @@ export const documentsApi = {
     return validateContract(DocumentSummarySchema, data, "POST /documents/:id/embed");
   },
 
+  getBrowserIndexBatch: async (documentId: string, signal: AbortSignal) => {
+    const data = await apiClient<unknown>(`/api/v1/documents/${encodeURIComponent(documentId)}/browser-embeddings`, { signal });
+    return validateContract(BrowserIndexBatchSchema, data, "GET /documents/:id/browser-embeddings");
+  },
+
+  saveBrowserIndexBatch: async (
+    documentId: string,
+    model: string,
+    items: { chunk_id: string; vector: number[]; passages: number[][] }[],
+    signal: AbortSignal,
+  ) => {
+    const data = await apiClient<unknown>(`/api/v1/documents/${encodeURIComponent(documentId)}/browser-embeddings`, {
+      method: "PUT",
+      body: JSON.stringify({ model, items }),
+      signal,
+    });
+    return validateContract(BrowserIndexProgressSchema, data, "PUT /documents/:id/browser-embeddings");
+  },
+
   searchDocuments: async (
     payload: DocumentSearchPayload
   ): Promise<DocumentSearchResponse> => {
@@ -180,6 +207,7 @@ export const documentsApi = {
     if (payload.scheme_code !== undefined) body.scheme_code = payload.scheme_code;
     if (payload.doc_type) body.doc_type = payload.doc_type;
     if (payload.limit !== undefined) body.limit = payload.limit;
+    if (payload.browser_embedding) body.browser_embedding = payload.browser_embedding;
     const data = await apiClient<unknown>("/api/v1/documents/search", {
       method: "POST",
       body: JSON.stringify(body),

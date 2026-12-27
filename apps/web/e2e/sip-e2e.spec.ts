@@ -60,7 +60,7 @@ test.describe("SIP End-to-End Flow", () => {
 
     // Land on /dashboard
     await page.waitForURL("**/dashboard", { timeout: 15000 });
-    await expect(page.locator("h1")).toContainText("Dashboard");
+    await expect(page.locator("h1")).toContainText("Mutual Fund Manager");
     await page.screenshot({ path: path.join(evidenceDir, "sip-step-1-dashboard.png") });
 
     // --- STEP 2: Navigate to /portfolios and create a portfolio ---
@@ -77,7 +77,8 @@ test.describe("SIP End-to-End Flow", () => {
     await page.screenshot({ path: path.join(evidenceDir, "sip-step-2-portfolio-created.png") });
 
     // Open detail page
-    await page.click('a:has-text("SIP Growth 2026")');
+    await expect(page.getByText("Combined portfolio value", { exact: true })).toBeVisible();
+    await page.getByRole("link", { name: "SIP Growth 2026", exact: true }).click();
     await page.waitForURL("**/portfolios/*", { timeout: 15000 });
     await expect(page.locator("h1")).toContainText("SIP Growth 2026");
 

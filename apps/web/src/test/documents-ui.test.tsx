@@ -195,7 +195,7 @@ describe("Documents UI & Helpers", () => {
     });
 
     expect(screen.getByTestId("retrieval-mode-badge")).toHaveTextContent(
-      /Keyword search only \(no embedding model configured\)/i
+      /Keyword search ready/i
     );
     expect(screen.getByText("Queued")).toBeInTheDocument();
     expect(listSpy).toHaveBeenCalledTimes(1);
@@ -261,7 +261,7 @@ describe("Documents UI & Helpers", () => {
 
     await waitFor(() => {
       expect(screen.getByText(/Exit Load: 1% if redeemed within 12 months/i)).toBeInTheDocument();
-      expect(screen.getByText(/fell back to keyword search only/i)).toBeInTheDocument();
+      expect(screen.getByText(/used keywords because semantic matching was unavailable/i)).toBeInTheDocument();
     });
     expect(container.querySelector("script")).toBeNull();
     expect(searchSpy).toHaveBeenCalledTimes(2);

@@ -3,10 +3,13 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { LoaderCircle } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 
+import { AuthLayout, AuthTabs } from "@/components/auth/auth-layout";
+import { PasswordInput } from "@/components/auth/password-input";
 import { useAuth } from "@/components/providers/auth-provider";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -16,7 +19,6 @@ import {
   CardDescription,
   CardFooter,
   CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -28,8 +30,14 @@ const registerSchema = z
     email: z.string().email("Please enter a valid email address"),
     password: z
       .string()
-      .min(PASSWORD_MIN_LENGTH, `Password must be at least ${PASSWORD_MIN_LENGTH} characters`)
-      .max(PASSWORD_MAX_LENGTH, `Password cannot exceed ${PASSWORD_MAX_LENGTH} characters`),
+      .min(
+        PASSWORD_MIN_LENGTH,
+        `Password must be at least ${PASSWORD_MIN_LENGTH} characters`,
+      )
+      .max(
+        PASSWORD_MAX_LENGTH,
+        `Password cannot exceed ${PASSWORD_MAX_LENGTH} characters`,
+      ),
     confirmPassword: z.string().min(1, "Please confirm your password"),
   })
   .refine((data) => data.password === data.confirmPassword, {
@@ -44,6 +52,8 @@ export default function RegisterPage() {
   const { loginSuccess } = useAuth();
   const [serverError, setServerError] = React.useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [isNavigating, startNavigation] = React.useTransition();
+  const busy = isSubmitting || isNavigating;
 
   const {
     register,
@@ -63,27 +73,36 @@ export default function RegisterPage() {
     setIsSubmitting(true);
 
     try {
-      const res = await apiClient<{ access_token: string }>("/api/v1/auth/register", {
-        method: "POST",
-        body: JSON.stringify({
-          email: data.email,
-          password: data.password,
-        }),
-      });
+      const res = await apiClient<{ access_token: string }>(
+        "/api/v1/auth/register",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            email: data.email,
+            password: data.password,
+          }),
+        },
+      );
 
       await loginSuccess(res.access_token);
-      router.push("/dashboard");
+      startNavigation(() => router.push("/dashboard"));
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.code === "EMAIL_TAKEN") {
-          setServerError("This email address is already registered. Please sign in instead.");
+          setServerError(
+            "This email address is already registered. Please sign in instead.",
+          );
         } else if (err.code === "RATE_LIMITED") {
-          setServerError("Too many registration attempts. Please try again later.");
+          setServerError(
+            "Too many registration attempts. Please try again later.",
+          );
         } else {
           setServerError(err.message);
         }
       } else {
-        setServerError("Unable to connect to service. Please check your connection.");
+        setServerError(
+          "Unable to connect to service. Please check your connection.",
+        );
       }
     } finally {
       setIsSubmitting(false);
@@ -91,15 +110,21 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="flex min-h-[calc(100vh-3.5rem)] items-center justify-center p-4">
-      <Card className="w-full max-w-md shadow-lg">
+    <AuthLayout>
+      <Card className="w-full max-w-[30rem] border bg-card sm:p-2">
         <CardHeader className="space-y-1">
-          <CardTitle className="text-2xl font-bold">Create account</CardTitle>
+          <h1 className="workspace-section-title">
+            Create your Navika account
+          </h1>
           <CardDescription>
-            Join FolioPilot to analyze, track, and optimize your Indian mutual fund portfolio.
+            Start tracking your mutual fund holdings and planning your financial
+            goals.
           </CardDescription>
+          <div className="pt-3">
+            <AuthTabs active="register" />
+          </div>
         </CardHeader>
-        <form onSubmit={handleSubmit(onSubmit)}>
+        <form onSubmit={handleSubmit(onSubmit)} aria-busy={busy}>
           <CardContent className="space-y-4">
             {serverError && (
               <Alert variant="destructive">
@@ -111,51 +136,62 @@ export default function RegisterPage() {
               <Label htmlFor="email">Email</Label>
               <Input
                 id="email"
+                className="workspace-subtle h-10"
                 type="email"
                 placeholder="investor@example.com"
                 autoComplete="email"
-                disabled={isSubmitting}
+                disabled={busy}
                 {...register("email")}
               />
               {errors.email && (
-                <p className="text-xs text-destructive">{errors.email.message}</p>
+                <p className="text-xs text-destructive">
+                  {errors.email.message}
+                </p>
               )}
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="password">Password</Label>
-              <Input
+              <PasswordInput
                 id="password"
-                type="password"
                 placeholder="••••••••"
                 autoComplete="new-password"
-                disabled={isSubmitting}
+                disabled={busy}
                 {...register("password")}
               />
               {errors.password && (
-                <p className="text-xs text-destructive">{errors.password.message}</p>
+                <p className="text-xs text-destructive">
+                  {errors.password.message}
+                </p>
               )}
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="confirmPassword">Confirm Password</Label>
-              <Input
+              <PasswordInput
                 id="confirmPassword"
-                type="password"
                 placeholder="••••••••"
                 autoComplete="new-password"
-                disabled={isSubmitting}
+                disabled={busy}
                 {...register("confirmPassword")}
               />
               {errors.confirmPassword && (
-                <p className="text-xs text-destructive">{errors.confirmPassword.message}</p>
+                <p className="text-xs text-destructive">
+                  {errors.confirmPassword.message}
+                </p>
               )}
             </div>
           </CardContent>
 
           <CardFooter className="flex flex-col space-y-4">
-            <Button type="submit" className="w-full" disabled={isSubmitting}>
-              {isSubmitting ? "Creating account..." : "Create account"}
+            <Button type="submit" className="h-10 w-full" disabled={busy}>
+              {busy && (
+                <LoaderCircle
+                  className="size-4 motion-safe:animate-spin"
+                  aria-hidden="true"
+                />
+              )}
+              {busy ? "Creating account…" : "Create account"}
             </Button>
 
             <p className="text-center text-sm text-muted-foreground">
@@ -170,7 +206,6 @@ export default function RegisterPage() {
           </CardFooter>
         </form>
       </Card>
-    </div>
+    </AuthLayout>
   );
 }
-

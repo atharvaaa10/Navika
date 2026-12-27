@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.ai.embeddings import EmbeddingClient
 from app.core.config import Settings, get_settings
 from app.core.constants import (
+    BROWSER_EMBEDDING_MODEL,
     DOCUMENT_MAX_BYTES,
     DOCUMENT_MAX_CHUNKS,
     DOCUMENT_MAX_PAGES,
@@ -211,6 +212,23 @@ class DocumentService:
         return doc
 
     @staticmethod
+    async def get_browser_index_document(
+        session: AsyncSession,
+        document_id: uuid.UUID,
+        user_id: uuid.UUID,
+        *,
+        for_update: bool = False,
+    ) -> Document:
+        doc = await DocumentRepository.get_by_id(
+            session, document_id, user_id, for_update=for_update
+        )
+        if doc is None:
+            raise DocumentNotFoundError("Document not found")
+        if doc.status != "ready":
+            raise DocumentNotReadyError("Document needs to finish text extraction before indexing")
+        return doc
+
+    @staticmethod
     async def delete_document(
         session: AsyncSession,
         document_id: uuid.UUID,
@@ -275,9 +293,12 @@ class DocumentService:
         if provider == "fake" and not model:
             model = "fake-hash-64"
 
-        docs_ready, chunks_total, chunks_embedded = await DocumentRepository.get_status_counts(
-            session, user_id
-        )
+        (
+            docs_ready,
+            chunks_total,
+            chunks_embedded,
+            browser_count,
+        ) = await DocumentRepository.get_status_counts(session, user_id)
         retrieval_mode = (
             "hybrid" if (provider != "none" and chunks_embedded > 0) else "keyword_only"
         )
@@ -289,6 +310,10 @@ class DocumentService:
             "documents_ready": docs_ready,
             "chunks_total": chunks_total,
             "chunks_embedded": chunks_embedded,
+            "browser_embedding": {
+                "model": BROWSER_EMBEDDING_MODEL,
+                "chunks_embedded": browser_count,
+            },
             "limits": {
                 "max_bytes": DOCUMENT_MAX_BYTES,
                 "max_pages": DOCUMENT_MAX_PAGES,

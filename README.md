@@ -117,6 +117,10 @@ flowchart TD
 
 Uploaded mutual fund PDFs are parsed offline page-by-page (separating Markdown tables from prose and stripping repeated headers/footers), chunked, and indexed into both PostgreSQL `tsvector` and `pgvector` embeddings. When the assistant answers, it uses read-only tools, checks numeric values against tool outputs, enforces retrieval refusal cutoffs (`RETRIEVAL_MIN_COSINE`, keyword overlap), and emits `[n]` citations over Server-Sent Events (SSE).
 
+On **Fund Documents & Factsheets**, Navika serves a pinned quantized MiniLM model and WebAssembly runtime from its web app. The browser processes passages while this page is open and saves the vectors to the signed-in document library. Later searches combine those vectors with keyword matches and keep the source page. Keyword search is available during setup and on browsers that cannot run the model. `EMBEDDING_PROVIDER=none` works for this feature without an API key or an inference server. The separate assistant retains its existing server settings.
+
+Deploy the API migrations with `alembic upgrade head` and build the frontend with `npm run build`. The build copies the pinned browser runtime into `public/document-models`. Include `public` and `.next/static` when publishing a standalone build, as the web Dockerfile does. Serve production over HTTPS so the browser can cache the model. The repository's sample PDFs are synthetic fixtures for local testing.
+
 ```mermaid
 sequenceDiagram
     actor U as User
@@ -295,7 +299,7 @@ All variables are documented with defaults in [.env.example](.env.example) and p
 | **Frontend Build** | `NEXT_PUBLIC_API_URL` | Baked into `web` bundle at `next build` / `docker build` time (`http://localhost:8000` locally, `https://<DOMAIN>` behind Caddy) |
 | **AMFI & Feeds** | `AMFI_NAV_URL`, `MFAPI_BASE_URL`, `FUND_SYNC_MIN_SCHEMES`, `FUND_INACTIVE_AFTER_DAYS` | Public feeds (`NAVAll.txt` and `mfapi.in`); no API key needed |
 | **AI Assistant (Optional)** | `LLM_PROVIDER`, `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`, `ASSISTANT_LOG_CONTENT` | Defaults to `LLM_PROVIDER=fake` (deterministic, zero network). Set `openai_compat` + base URL/key/model for OpenAI-compatible local (Ollama/vLLM) or hosted APIs |
-| **Document RAG (Optional)** | `EMBEDDING_PROVIDER`, `EMBEDDING_BASE_URL`, `EMBEDDING_API_KEY`, `EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS`, `RETRIEVAL_MIN_COSINE` | Defaults to `none` (keyword FTS still works without vectors!). Set `openai_compat` + `EMBEDDING_MODEL` + `EMBEDDING_BASE_URL` for hybrid vector + FTS search |
+| **Server-Side Document RAG (Optional)** | `EMBEDDING_PROVIDER`, `EMBEDDING_BASE_URL`, `EMBEDDING_API_KEY`, `EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS`, `RETRIEVAL_MIN_COSINE` | Defaults to `none`. The Documents page can generate vectors in the browser regardless of these settings. `openai_compat` enables optional server-side embedding. |
 | **Alerts & Webhooks (Optional)** | `WEBHOOK_SIGNING_KEY`, `EMAIL_PROVIDER`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `EMAIL_FROM` | Defaults to `EMAIL_PROVIDER=none` (in-app notifications + signed webhooks still work) |
 
 ---
@@ -331,6 +335,16 @@ make backup-restore-test
   make eval-ci     # Deterministic RAG retrieval, 38-case tool & 10-agent self-test gate
   make e2e         # Full-browser Playwright E2E suite (apps/web/e2e/*.spec.ts)
   ```
+
+---
+
+## Automatic NAV updates
+
+Celery Beat queues the AMFI NAV sync daily at 9:30 p.m. and 6:00 a.m. India time. The worker fetches the official feed and updates the database while the browser is closed. When a worker starts after a gap of at least 18 hours since the last successful run, it checks for missed updates using the same sync task.
+
+For a local setup, keep Docker running and start the services with `docker compose up -d db redis api worker beat`. If the computer sleeps or Docker stops, the services can resume syncing when they come back online. An always-on host is required for updates while the computer is off.
+
+To reload the worker after an update and see the result, use `docker compose restart worker beat` and `docker compose logs -f worker beat`. For an immediate check on an already-running stack, use `docker compose exec api python -m app.cli sync-nav`. In Navika, the Manager shows the holdings' NAV date separately from the time of the last successful AMFI sync.
 
 ---
 

@@ -4,22 +4,18 @@ import { describe, expect, it, vi } from "vitest";
 
 import { ChatPane } from "@/components/assistant/chat-pane";
 import { ConversationList } from "@/components/assistant/conversation-list";
-import { UsageCard } from "@/components/assistant/usage-card";
+import { AssistantWorkspace } from "@/components/assistant/assistant-workspace";
 import { AssistantMessage, ConversationSummary } from "@/lib/schemas/contract";
 
-// Mock assistant usage API
 vi.mock("@/lib/assistant-api", () => ({
-  getAssistantUsage: vi.fn().mockResolvedValue({
-    total_requests: 15,
-    total_input_tokens: 4500,
-    total_output_tokens: 1500,
-    total_cost_usd: "0.00350",
-    p50_latency_ms: 320,
-    p95_latency_ms: 780,
-    p50_ttft_ms: 110,
-    p95_ttft_ms: 240,
-    daily_usage: [],
+  getAssistantStatus: vi.fn().mockResolvedValue({
+    configured: true,
+    provider: "fake",
+    daily_used_tokens: 60,
+    daily_budget_tokens: 200000,
+    daily_remaining_tokens: 199940,
   }),
+  listConversations: vi.fn().mockResolvedValue({ items: [] }),
 }));
 
 describe("Assistant UI Components", () => {
@@ -35,7 +31,7 @@ describe("Assistant UI Components", () => {
         onStopStreaming={() => {}}
       />,
     );
-    expect(screen.getByText(/Welcome to FolioPilot Assistant/i)).toBeInTheDocument();
+    expect(screen.getByText(/Welcome to Navika Assistant/i)).toBeInTheDocument();
   });
 
   it("renders messages, tool trace badge, and disclaimer in ChatPane", () => {
@@ -95,7 +91,7 @@ describe("Assistant UI Components", () => {
 
     // Verify educational disclaimer
     expect(
-      screen.getByText(/FolioPilot Assistant provides educational and analytical information only/i),
+      screen.getByText(/Navika Assistant provides educational and analytical information only/i),
     ).toBeInTheDocument();
   });
 
@@ -135,17 +131,14 @@ describe("Assistant UI Components", () => {
     expect(onSelect).toHaveBeenCalledWith("conv-1");
   });
 
-  it("renders UsageCard with token budget progress", async () => {
-    render(
-      <UsageCard
-        dailyUsedTokens={50000}
-        dailyBudgetTokens={200000}
-      />,
-    );
+  it("opens the full assistant without the usage and budget panel", async () => {
+    render(<AssistantWorkspace compact={false} />);
 
-    expect(screen.getByText("Assistant Usage & Budget")).toBeInTheDocument();
-    expect(screen.getByText(/50,000 \/ 2,?00,000 \(25%\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/1,?50,000 tokens remaining today/i)).toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", { name: "Start a conversation" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Assistant Usage & Budget")).not.toBeInTheDocument();
+    expect(screen.queryByText("Today's Token Budget")).not.toBeInTheDocument();
   });
 
   it("renders search_documents readable tool chip, Sources list, snippet dialog, and citation issues", () => {

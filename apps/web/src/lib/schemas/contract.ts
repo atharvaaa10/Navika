@@ -1142,6 +1142,7 @@ export const DocumentSummarySchema = z.object({
   chunk_count: z.number(),
   embedding_status: z.enum(["none", "pending", "done", "failed"]),
   embedding_model: z.string().nullable(),
+  browser_chunks_embedded: z.number().int().nonnegative().optional(),
   created_at: z.string(),
 });
 export type DocumentSummary = z.infer<typeof DocumentSummarySchema>;
@@ -1222,9 +1223,23 @@ export const DocumentStatusResponseSchema = z.object({
   documents_ready: z.number(),
   chunks_total: z.number(),
   chunks_embedded: z.number(),
+  browser_embedding: z.object({
+    model: z.string(),
+    chunks_embedded: z.number().int().nonnegative(),
+  }).optional(),
   limits: DocumentLimitsSchema,
 });
 export type DocumentStatusResponse = z.infer<typeof DocumentStatusResponseSchema>;
+
+export const BrowserIndexBatchSchema = z.object({
+  items: z.array(z.object({
+    id: z.string().uuid(),
+    chunk_type: z.enum(["text", "table"]),
+    section: z.string().nullable(),
+    text: z.string(),
+  })),
+});
+export const BrowserIndexProgressSchema = z.object({ chunks_embedded: z.number().int().nonnegative() });
 
 export const DocumentNotFoundErrorSchema = z.object({
   code: z.literal("DOCUMENT_NOT_FOUND"),

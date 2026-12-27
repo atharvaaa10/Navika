@@ -56,6 +56,8 @@ export interface UpdateTransactionPayload {
   notes?: string;
 }
 
+export type TransactionEntryPayload = Omit<CreateTransactionPayload, "scheme_code">;
+
 export const portfoliosApi = {
   list: async (): Promise<PortfolioSummary[]> => {
     const raw = await apiClient<PortfolioSummary[]>("/api/v1/portfolios");
@@ -132,6 +134,21 @@ export const portfoliosApi = {
       },
     );
     return validateContract(TransactionItemSchema, raw, "portfoliosApi.createTransaction");
+  },
+
+  createTransactions: async (
+    portfolioId: string,
+    schemeCode: number,
+    transactions: TransactionEntryPayload[],
+  ): Promise<TransactionListResponse> => {
+    const raw = await apiClient<TransactionListResponse>(
+      `/api/v1/portfolios/${portfolioId}/transactions/batch`,
+      {
+        method: "POST",
+        body: JSON.stringify({ scheme_code: schemeCode, transactions }),
+      },
+    );
+    return validateContract(TransactionListResponseSchema, raw, "portfoliosApi.createTransactions");
   },
 
   updateTransaction: async (

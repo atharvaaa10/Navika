@@ -19,17 +19,29 @@ OptionalDecimalStr = Annotated[
 ]
 
 
-class TransactionCreate(BaseModel):
-    """Payload to record a transaction in portfolio ledger."""
+class TransactionEntry(BaseModel):
+    """One ledger entry for a selected fund."""
 
-    fund_id: UUID | None = None
-    scheme_code: int | None = None
     txn_type: Literal["buy", "sell", "dividend_reinvest", "BUY", "SELL"]
     txn_date: date
     units: Decimal | None = None
     nav: Decimal | None = None
     amount: Decimal | None = None
     notes: str | None = None
+
+
+class TransactionCreate(TransactionEntry):
+    """Payload to record a transaction in the portfolio ledger."""
+
+    fund_id: UUID | None = None
+    scheme_code: int | None = None
+
+
+class TransactionBatchCreate(BaseModel):
+    """Several entries for the same mutual fund scheme."""
+
+    scheme_code: int = Field(gt=0)
+    transactions: list[TransactionEntry] = Field(min_length=1, max_length=50)
 
 
 class TransactionUpdate(BaseModel):

@@ -75,19 +75,19 @@ test.describe("Phase 5 Valuation, Gains, XIRR, and Dashboard Flow", () => {
     await page.waitForLoadState("networkidle");
 
     // --- STEP 2: Assert Empty State for Brand New User ---
-    const emptyHeading = page.locator("text=No investment activity yet");
+    const emptyHeading = page.locator("text=No portfolios yet");
     await expect(emptyHeading).toBeVisible();
-    const goToPortfoliosBtn = page.locator("a:has-text('Go to Portfolios')");
+    const goToPortfoliosBtn = page.getByRole("link", { name: "Create portfolio", exact: true });
     await expect(goToPortfoliosBtn).toBeVisible();
 
     await page.screenshot({ path: path.join(evidenceDir, "step-val-1-empty-dashboard.png") });
 
     // --- STEP 3: Navigate to Portfolios and Create Portfolio ---
     await goToPortfoliosBtn.click();
-    await page.waitForURL("/portfolios");
+    await page.waitForURL((url) => url.pathname === "/portfolios");
     await page.waitForLoadState("networkidle");
 
-    await page.click("button:has-text('Create Portfolio')");
+    await page.getByRole("dialog", { name: "Create New Portfolio" }).waitFor();
     await page.fill("#portfolio-name", "Valuation Performance Portfolio");
     await page.click('button[type="submit"]:has-text("Create Portfolio")');
     await page.waitForTimeout(1000);
@@ -171,22 +171,13 @@ test.describe("Phase 5 Valuation, Gains, XIRR, and Dashboard Flow", () => {
     await page.goto("/dashboard");
     await page.waitForLoadState("networkidle");
 
-    // Assert per-portfolio row displays same current value and cost basis
-    const portfolioRow = page.locator("tr:has-text('Valuation Performance Portfolio')");
-    await expect(portfolioRow).toBeVisible();
-    await expect(portfolioRow.locator(`text=${expectedCurrentValStr}`)).toBeVisible();
-    await expect(portfolioRow.locator("text=₹6,400.00")).toBeVisible();
-    await expect(portfolioRow.locator("text=₹500.00")).toBeVisible();
-
-    // Assert XIRR displays a percentage with 2 decimals
-    const xirrCell = portfolioRow.locator("td").last();
-    const xirrText = await xirrCell.innerText();
-    expect(xirrText).toMatch(/[+-]?\d+\.\d{2}%/);
-
-    // Assert both charts render an svg
-    const chartSvgs = page.locator(".recharts-responsive-container svg");
-    await expect(chartSvgs.nth(0)).toBeVisible();
-    await expect(chartSvgs.nth(1)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Mutual Fund Manager" })).toBeVisible();
+    await expect(page.getByText(expectedCurrentValStr, { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("₹6,400.00", { exact: true })).toBeVisible();
+    await expect(page.getByText("+₹500.00", { exact: true })).toBeVisible();
+    await expect(page.getByText("XIRR", { exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Top Holdings" })).toBeVisible();
+    await expect(page.locator(".recharts-responsive-container svg").first()).toBeVisible();
 
     // Click range buttons and verify chart updates without console error
     const rangeBtn6M = page.locator("button:has-text('6M')").first();

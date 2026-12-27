@@ -136,7 +136,7 @@ export function NavChart({ points, schemeName }: NavChartProps) {
 
       {/* Chart Canvas */}
       <div className="h-72 w-full">
-        <ResponsiveContainer width="100%" height="100%">
+        <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 500, height: 240 }}>
           <LineChart data={filteredData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" opacity={0.2} vertical={false} />
             <XAxis

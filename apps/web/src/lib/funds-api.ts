@@ -31,8 +31,12 @@ export const fundsApi = {
     return validateContract(FundDetailResponseSchema, raw, `fundsApi.getDetail(${schemeCode})`);
   },
 
-  getNavHistory: async (schemeCode: number | string): Promise<FundNavHistoryResponse> => {
-    const raw = await apiClient<FundNavHistoryResponse>(`/api/v1/funds/${schemeCode}/nav`);
+  getNavHistory: async (
+    schemeCode: number | string,
+    onDate?: string,
+  ): Promise<FundNavHistoryResponse> => {
+    const range = onDate ? `?${new URLSearchParams({ from: onDate, to: onDate })}` : "";
+    const raw = await apiClient<FundNavHistoryResponse>(`/api/v1/funds/${schemeCode}/nav${range}`);
     return validateContract(
       FundNavHistoryResponseSchema,
       raw,

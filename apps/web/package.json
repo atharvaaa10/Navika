@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "predev": "node scripts/prepare-document-runtime.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/prepare-document-runtime.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint src",
@@ -15,6 +17,7 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",
+    "@huggingface/transformers": "3.8.1",
     "@radix-ui/react-dialog": "^1.3.1",
     "@radix-ui/react-label": "^2.1.2",
     "@radix-ui/react-select": "^2.4.1",

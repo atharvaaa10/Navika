@@ -38,7 +38,7 @@ class Settings(BaseSettings):
     TRUST_PROXY_HEADERS: bool = False
 
     # AMFI & MFAPI Data Sources
-    AMFI_NAV_URL: str = "https://www.amfiindia.com/spages/NAVAll.txt"
+    AMFI_NAV_URL: str = "https://portal.amfiindia.com/spages/NAVAll.txt"
     MFAPI_BASE_URL: str = "https://api.mfapi.in"
     FUND_SYNC_MIN_SCHEMES: int = 5000
     FUND_INACTIVE_AFTER_DAYS: int = 30

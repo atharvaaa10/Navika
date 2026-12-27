@@ -32,6 +32,7 @@ from app.schemas.transaction import (
     HoldingResponse,
     HoldingsListResponse,
     HoldingsTotals,
+    TransactionEntry,
 )
 from app.services.ledger import (
     DerivedHolding,
@@ -44,6 +45,15 @@ from app.services.transaction_math import resolve_transaction_amounts
 KOLKATA_TZ = ZoneInfo("Asia/Kolkata")
 
 
+def _validate_transaction_date(txn_date: date, now: datetime) -> None:
+    if txn_date < LEDGER_DATE_FLOOR:
+        raise ValidationError(
+            f"Transaction date cannot be earlier than {LEDGER_DATE_FLOOR.isoformat()}"
+        )
+    if txn_date > now.astimezone(KOLKATA_TZ).date():
+        raise ValidationError("Transaction date cannot be in the future")
+
+
 @dataclass(frozen=True)
 class HoldingWithFund:
     """Enriched derived holding containing fund master metadata."""
@@ -54,6 +64,49 @@ class HoldingWithFund:
 
 class TransactionService:
     """Service orchestrating ledger mutations under pessimistic portfolio row locks."""
+
+    @staticmethod
+    async def add_fund_transactions(
+        session: AsyncSession,
+        portfolio_id: UUID,
+        user_id: UUID,
+        scheme_code: int,
+        entries: list[TransactionEntry],
+        now: datetime,
+    ) -> list[Transaction]:
+        """Resolve and validate a single fund's batch before persisting its ledger."""
+        fund = await FundRepository.get_by_scheme_code(session, scheme_code)
+        if fund is None:
+            raise ValidationError(f"Mutual fund scheme {scheme_code} not found")
+
+        planned = []
+        for index, entry in enumerate(entries, start=1):
+            try:
+                _validate_transaction_date(entry.txn_date, now)
+                units, nav, amount = resolve_transaction_amounts(
+                    units=entry.units, nav=entry.nav, amount=entry.amount
+                )
+            except ValidationError as exc:
+                raise ValidationError(f"Transaction {index}: {exc.message}") from exc
+            planned.append(
+                {
+                    "fund_id": fund.id,
+                    "fund": fund,
+                    "txn_type": entry.txn_type,
+                    "txn_date": entry.txn_date,
+                    "units": units,
+                    "nav": nav,
+                    "amount": amount,
+                    "notes": entry.notes,
+                }
+            )
+
+        created = await TransactionService.apply_transactions(
+            session, portfolio_id, user_id, planned, already_planned=True, clock=lambda: now
+        )
+        for txn in created:
+            txn.fund = fund
+        return created
 
     @staticmethod
     async def apply_transactions(
@@ -185,15 +238,8 @@ class TransactionService:
             raise ValidationError("Transaction type must be 'buy', 'sell', or 'dividend_reinvest'")
 
         # 5. Validate date bounds
-        if txn_date < LEDGER_DATE_FLOOR:
-            raise ValidationError(
-                f"Transaction date cannot be earlier than {LEDGER_DATE_FLOOR.isoformat()}"
-            )
-
         now_utc = clock() if clock else datetime.now(UTC)
-        today_kolkata = now_utc.astimezone(KOLKATA_TZ).date()
-        if txn_date > today_kolkata:
-            raise ValidationError("Transaction date cannot be in the future")
+        _validate_transaction_date(txn_date, now_utc)
 
         # 6. Resolve math, scale, and tolerance for units/nav/amount
         res_units, res_nav, res_amount = resolve_transaction_amounts(
@@ -293,15 +339,8 @@ class TransactionService:
 
         # 3. Determine new values (type and fund are strictly immutable)
         now_utc = clock() if clock else datetime.now(UTC)
-        today_kolkata = now_utc.astimezone(KOLKATA_TZ).date()
-
         new_date = txn_date if txn_date is not None else txn.txn_date
-        if new_date < LEDGER_DATE_FLOOR:
-            raise ValidationError(
-                f"Transaction date cannot be earlier than {LEDGER_DATE_FLOOR.isoformat()}"
-            )
-        if new_date > today_kolkata:
-            raise ValidationError("Transaction date cannot be in the future")
+        _validate_transaction_date(new_date, now_utc)
 
         has_math_change = (
             (units is not None and units != txn.units)

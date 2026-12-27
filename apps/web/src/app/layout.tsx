@@ -1,29 +1,28 @@
+import * as React from "react";
 import type { Metadata } from "next";
+import { AppShell } from "@/components/app-shell";
 import { AuthProvider } from "@/components/providers/auth-provider";
 import { QueryProvider } from "@/components/providers/query-provider";
-import { NavHeader } from "@/components/nav-header";
 import { APP_NAME, APP_DESCRIPTION } from "@/lib/constants";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: `${APP_NAME} - Indian Mutual Fund Portfolio Management`,
+  title: {
+    default: APP_NAME + " | Mutual Fund Manager",
+    template: "%s | " + APP_NAME,
+  },
   description: APP_DESCRIPTION,
 };
 
 export default function RootLayout({
   children,
-}: Readonly<{
-  children: React.ReactNode;
-}>): React.JSX.Element {
+}: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body className="min-h-screen bg-background font-sans antialiased">
+    <html lang="en-IN">
+      <body className="min-h-screen bg-background font-sans text-foreground antialiased">
         <QueryProvider>
           <AuthProvider>
-            <div className="relative flex min-h-screen flex-col">
-              <NavHeader />
-              <main className="flex-1">{children}</main>
-            </div>
+            <AppShell>{children}</AppShell>
           </AuthProvider>
         </QueryProvider>
       </body>

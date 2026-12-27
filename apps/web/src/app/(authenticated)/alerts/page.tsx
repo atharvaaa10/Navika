@@ -2,11 +2,12 @@
 
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, Loader2, RefreshCw } from "lucide-react";
+import { Loader2, RefreshCw } from "lucide-react";
 
 import { ChannelsTab } from "@/components/alerts/channels-tab";
 import { NotificationsTab } from "@/components/alerts/notifications-tab";
 import { RulesTab } from "@/components/alerts/rules-tab";
+import { NavikaArtwork } from "@/components/navika-artwork";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { LocalTime } from "@/components/ui/local-time";
@@ -32,8 +33,12 @@ export default function AlertsPage() {
       setEvalMessage(
         `Evaluated ${res.evaluated_rules} rule(s): ${res.opened_events} opened, ${res.renotified_events} re-notified, ${res.resolved_events} resolved.`,
       );
-      void queryClient.invalidateQueries({ queryKey: ["alerts-notifications"] });
-      void queryClient.invalidateQueries({ queryKey: ["alerts-notifications-dropdown"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["alerts-notifications"],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["alerts-notifications-dropdown"],
+      });
       void queryClient.invalidateQueries({ queryKey: ["alerts-unread-count"] });
       void queryClient.invalidateQueries({ queryKey: ["alerts-rules"] });
       void queryClient.invalidateQueries({ queryKey: ["alerts-status"] });
@@ -44,13 +49,10 @@ export default function AlertsPage() {
   });
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-            <Bell className="h-6 w-6 text-primary" />
-            Alerts &amp; Notifications
-          </h1>
+    <div className="workspace-page space-y-6">
+      <div className="workspace-panel navika-mist flex flex-col gap-4 overflow-hidden p-5 sm:flex-row sm:items-center sm:justify-between sm:p-7">
+        <div className="min-w-0">
+          <h1 className="workspace-title">Alerts &amp; Attention</h1>
           <div className="text-sm text-muted-foreground mt-0.5">
             Rule-driven alerts evaluated over your portfolios, SIPs, and goals.
             {statusData?.last_evaluated_at && (
@@ -59,28 +61,39 @@ export default function AlertsPage() {
                 Last checked:{" "}
                 <LocalTime
                   timestamp={statusData.last_evaluated_at}
-                  formatOptions={{ month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }}
+                  formatOptions={{
+                    month: "short",
+                    day: "numeric",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  }}
                 />
               </>
             )}
           </div>
         </div>
 
-        <Button
-          type="button"
-          onClick={() => evaluateMutation.mutate()}
-          disabled={evaluateMutation.isPending}
-        >
-          {evaluateMutation.isPending ? (
-            <>
-              <Loader2 className="h-4 w-4 mr-2 animate-spin" /> Checking...
-            </>
-          ) : (
-            <>
-              <RefreshCw className="h-4 w-4 mr-2" /> Check now
-            </>
-          )}
-        </Button>
+        <div className="flex shrink-0 items-center justify-between gap-3 sm:gap-5">
+          <NavikaArtwork
+            scene="signal"
+            className="order-last h-16 w-24 sm:order-none lg:h-28 lg:w-40"
+          />
+          <Button
+            type="button"
+            onClick={() => evaluateMutation.mutate()}
+            disabled={evaluateMutation.isPending}
+          >
+            {evaluateMutation.isPending ? (
+              <>
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" /> Checking...
+              </>
+            ) : (
+              <>
+                <RefreshCw className="h-4 w-4 mr-2" /> Check now
+              </>
+            )}
+          </Button>
+        </div>
       </div>
 
       {evalMessage && (
@@ -95,7 +108,11 @@ export default function AlertsPage() {
       )}
 
       {/* Tab Switcher */}
-      <div className="flex flex-wrap gap-2 border-b pb-3" role="tablist" aria-label="Alert sections">
+      <div
+        className="flex flex-wrap gap-2 border-b pb-3"
+        role="tablist"
+        aria-label="Alert sections"
+      >
         <Button
           type="button"
           role="tab"

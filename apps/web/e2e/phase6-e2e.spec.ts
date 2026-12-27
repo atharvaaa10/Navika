@@ -106,10 +106,10 @@ test.describe("Phase 6 Rebalance, Risk Score, and Goals Flow", () => {
     await page.click("button:has-text('Record Transaction')");
     await page.waitForTimeout(1500);
 
-    // Transaction 2: Debt (129009) - 200 units @ 11.5157 = 2303.14
+    // The live AMFI catalog can retire individual schemes. Use an active corporate bond scheme.
     await page.click("button:has-text('Add Transaction')");
-    await page.fill('input[placeholder*="Search scheme name"]', "129009");
-    await page.click('button:has-text("129009")', { timeout: 10000 });
+    await page.fill('input[placeholder*="Search scheme name"]', "Corporate Bond");
+    await page.getByRole("dialog").getByRole("button", { name: /Corporate Bond/i }).first().click();
 
     await page.fill('input[type="date"]', "2025-01-15");
     await page.fill("#txn-units", "200.0000");
@@ -137,7 +137,7 @@ test.describe("Phase 6 Rebalance, Risk Score, and Goals Flow", () => {
 
     // Verify Run appears in Saved Run History
     await expect(page.locator("text=Saved Run History")).toBeVisible();
-    const historyRows = page.locator("table").last().locator("tbody tr");
+    const historyRows = page.getByText("Saved Run History", { exact: true }).locator("xpath=ancestor::div[@data-slot='card'][1]").locator("tbody tr");
     await expect(historyRows.first()).toBeVisible();
 
     await page.screenshot({ path: path.join(evidenceDir, "step-p6-2-rebalance-saved.png") });
@@ -152,7 +152,7 @@ test.describe("Phase 6 Rebalance, Risk Score, and Goals Flow", () => {
     await page.goto("/risk");
     await page.waitForLoadState("networkidle");
 
-    await expect(page.locator("h1:has-text('Portfolio Risk Scoring')")).toBeVisible();
+    await expect(page.locator("h1:has-text('Risk & Allocation')")).toBeVisible();
     // Risk score gauge and label
     await expect(page.locator("text=Equity Allocation Factor")).toBeVisible();
     await expect(page.locator("text=Small-Cap Concentration Factor")).toBeVisible();
@@ -189,8 +189,8 @@ test.describe("Phase 6 Rebalance, Risk Score, and Goals Flow", () => {
     await page.waitForTimeout(1500);
 
     // Verify Goal Card appeared
-    await expect(page.locator("text=Dream Home 2027")).toBeVisible();
-    await expect(page.locator("text=Projected at 12%:")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Dream Home 2027" })).toBeVisible();
+    await expect(page.getByText("Projected at 12.00%:", { exact: true })).toBeVisible();
     await expect(page.locator("text=Projected Shortfall:")).toBeVisible();
     await expect(page.locator("text=Off Track")).toBeVisible();
 
@@ -200,6 +200,7 @@ test.describe("Phase 6 Rebalance, Risk Score, and Goals Flow", () => {
     await page.goto("/dashboard");
     await page.waitForLoadState("networkidle");
 
+    await page.getByRole("button", { name: "Plan", exact: true }).click();
     await expect(page.locator("text=Overall Risk Profile")).toBeVisible();
     await expect(page.getByText("Financial Goals", { exact: true }).first()).toBeVisible();
     await expect(page.locator("text=0 on track out of 1 goal")).toBeVisible();

@@ -24,7 +24,7 @@ export function getXirrMessage(xirr: XirrResult): string {
       msg += " Multiple solutions exist; rate with smallest magnitude shown.";
     }
     if (xirr.excluded_funds > 0) {
-      msg += ` Excludes ${xirr.excluded_funds} fund(s) without live NAV.`;
+      msg += ` Excludes ${xirr.excluded_funds} fund(s) without an official NAV.`;
     }
     return msg;
   }
@@ -33,7 +33,7 @@ export function getXirrMessage(xirr: XirrResult): string {
     case "NO_TRANSACTIONS":
       return "No transactions in scope.";
     case "NO_NAV_DATA":
-      return "No live NAV data available for open positions.";
+      return "No official NAV data available for open positions.";
     case "INSUFFICIENT_FLOWS":
       return "At least two distinct cash flow dates with inflows and outflows required.";
     case "PERIOD_TOO_SHORT":
@@ -60,9 +60,12 @@ export function formatXirrPercent(rate: string | null | undefined): string {
 
 interface ValuationCardsProps {
   totals: ValuationTotals;
+  hasSales?: boolean;
 }
 
-export function ValuationCards({ totals }: ValuationCardsProps): React.JSX.Element {
+export function ValuationCards({ totals, hasSales }: ValuationCardsProps): React.JSX.Element {
+  const hasUnpricedHoldings = totals.fallback_positions > 0;
+  const noPricedHoldings = hasUnpricedHoldings && totals.fallback_positions === totals.open_positions;
   const dGain = new Decimal(totals.unrealized_gain || "0");
   const isGainPos = dGain.isPositive() && !dGain.isZero();
   const isGainNeg = dGain.isNegative();
@@ -120,9 +123,11 @@ export function ValuationCards({ totals }: ValuationCardsProps): React.JSX.Eleme
           </CardHeader>
           <CardContent>
             <div className={`text-2xl font-bold tracking-tight ${gainColor}`}>
-              {formatSignedGain(totals.unrealized_gain, totals.unrealized_gain_pct)}
+              {noPricedHoldings ? "—" : formatSignedGain(totals.unrealized_gain, totals.unrealized_gain_pct)}
             </div>
-            <p className="text-xs text-muted-foreground mt-1">On current open holdings</p>
+            <p className="text-xs text-muted-foreground mt-1">
+              {noPricedHoldings ? "Waiting for official NAV" : hasUnpricedHoldings ? "Some holdings use cost estimates" : "On current open holdings"}
+            </p>
           </CardContent>
         </Card>
 
@@ -135,7 +140,10 @@ export function ValuationCards({ totals }: ValuationCardsProps): React.JSX.Eleme
             <div className="text-2xl font-bold tracking-tight">
               {formatInr(totals.realized_gain)}
             </div>
-            <p className="text-xs text-muted-foreground mt-1">Total booked profits</p>
+            <p className="text-xs text-muted-foreground mt-1">
+              {hasSales === false && new Decimal(totals.realized_gain).isZero()
+                ? "No units sold yet" : "Gains and losses from sales"}
+            </p>
           </CardContent>
         </Card>
 
@@ -165,7 +173,7 @@ export function ValuationCards({ totals }: ValuationCardsProps): React.JSX.Eleme
                 ? totals.xirr.short_period
                   ? "Annualised (< 1 year)"
                   : "Annualised return"
-                : totals.xirr.reason || "No return data"}
+                : getXirrMessage(totals.xirr)}
             </p>
           </CardContent>
         </Card>

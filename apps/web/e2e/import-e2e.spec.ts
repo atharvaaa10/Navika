@@ -63,7 +63,7 @@ test.describe("Transaction Excel Import End-to-End Flow", () => {
 
     // Land on /dashboard
     await page.waitForURL("**/dashboard", { timeout: 15000 });
-    await expect(page.locator("h1")).toContainText("Dashboard");
+    await expect(page.locator("h1")).toContainText("Mutual Fund Manager");
 
     // --- STEP 2: Navigate to /portfolios and create a portfolio ---
     await page.click('a[href="/portfolios"]');
@@ -206,7 +206,7 @@ test.describe("Transaction Excel Import End-to-End Flow", () => {
 
     // --- STEP 8: Undo Import Batch ---
     // Locate the committed batch in Import History table
-    const historySection = page.locator("text=Import History").locator("xpath=ancestor::div[contains(@class, 'rounded-xl')]");
+    const historySection = page.locator("text=Import History").locator("xpath=ancestor::div[@data-slot='card'][1]");
     await expect(historySection).toBeVisible();
     await expect(historySection.locator('text="worked-example.xlsx"')).toBeVisible();
 

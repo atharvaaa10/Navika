@@ -9,11 +9,12 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.clients.amfi import AmfiClient
+from app.clients.amfi import AmfiClient, AmfiFetchError
 from app.core.redis_lock import acquire_lock
 from app.models.fund import Fund
 from app.models.nav_history import NavHistory
 from app.models.sync_run import NavSyncRun
+from app.repositories.sync_runs import SyncRunRepository
 from app.services.fund_sync import sync_amfi_funds_and_nav
 from app.workers.tasks import LOCK_KEY_AMFI_SYNC, _async_sync_amfi_nav
 
@@ -253,6 +254,36 @@ async def test_sanity_guard_aborts_on_truncation_or_html(
     count = (await test_session.execute(select(Fund))).scalars().all()
     assert len(count) == 1
     assert count[0].scheme_code == 999006
+
+
+@pytest.mark.asyncio
+async def test_startup_catchup_skips_recent_success(test_session: AsyncSession) -> None:
+    run = await SyncRunRepository.create_run(test_session, source="amfi_navall")
+    await SyncRunRepository.finish_run(test_session, run=run, status="success")
+    await test_session.commit()
+
+    mock_client = AsyncMock(spec=AmfiClient)
+    result = await _async_sync_amfi_nav(amfi_client=mock_client, only_if_overdue=True)
+
+    assert result == {"status": "skipped", "reason": "recent_success"}
+    mock_client.fetch_navall.assert_not_called()
+    latest, _ = await SyncRunRepository.get_last_amfi_run_status(test_session)
+    assert latest is not None and latest.id == run.id
+
+
+@pytest.mark.asyncio
+async def test_worker_records_fetch_failure_and_propagates_for_retry(
+    test_session: AsyncSession,
+) -> None:
+    mock_client = AsyncMock(spec=AmfiClient)
+    mock_client.fetch_navall.side_effect = AmfiFetchError("Feed temporarily unavailable")
+
+    with pytest.raises(AmfiFetchError, match="Feed temporarily unavailable"):
+        await _async_sync_amfi_nav(amfi_client=mock_client, only_if_overdue=True)
+
+    latest, _ = await SyncRunRepository.get_last_amfi_run_status(test_session)
+    assert latest is not None and latest.status == "failed"
+    mock_client.fetch_navall.assert_awaited_once()
 
 
 @pytest.mark.asyncio

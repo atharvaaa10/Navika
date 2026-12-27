@@ -47,6 +47,7 @@ export function CostDragCard({ portfolioId }: CostDragCardProps) {
       }),
     enabled: !!portfolioId,
   });
+  const hasExpenseRatios = data?.funds.some((fund) => fund.has_ter);
 
   const saveTerMutation = useMutation({
     mutationFn: ({ schemeCode, ter }: { schemeCode: number; ter: string }) =>
@@ -170,7 +171,7 @@ export function CostDragCard({ portfolioId }: CostDragCardProps) {
               <div className="rounded-md border p-3 bg-muted/20">
                 <div className="text-xs text-muted-foreground">Estimated Annual Fee</div>
                 <div className="text-lg font-bold font-mono mt-0.5">
-                  {formatInr(data.total_annual_cost_inr)}
+                  {hasExpenseRatios ? formatInr(data.total_annual_cost_inr) : "—"}
                 </div>
               </div>
               <div className="rounded-md border p-3 bg-rose-500/5">
@@ -178,7 +179,7 @@ export function CostDragCard({ portfolioId }: CostDragCardProps) {
                   Projected {data.years}y Drag (@ {formatPercent(data.gross_return_pct)})
                 </div>
                 <div className="text-lg font-bold font-mono text-rose-700 mt-0.5">
-                  {formatInr(data.total_projected_drag_inr)}
+                  {hasExpenseRatios ? formatInr(data.total_projected_drag_inr) : "—"}
                 </div>
               </div>
             </div>

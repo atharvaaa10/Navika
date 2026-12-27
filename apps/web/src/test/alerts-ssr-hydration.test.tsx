@@ -74,7 +74,7 @@ describe("Alerts & NavHeader SSR and hydration safety", () => {
 
     const ui = (
       <QueryClientProvider client={qc}>
-        <NavHeader />
+        <NavHeader pathname="/alerts" assistantOpen={false} onAsk={() => {}} askRef={{ current: null }} />
         <AlertsPage />
       </QueryClientProvider>
     );

@@ -17,10 +17,16 @@ from app.api.deps import (
     get_redis_client,
 )
 from app.core.constants import DOCUMENT_SEARCH_PER_MIN
-from app.core.errors import RateLimitedError
+from app.core.errors import RateLimitedError, ValidationError
 from app.core.logging import get_logger
 from app.models.document import Document
+from app.repositories.documents import DocumentRepository
 from app.schemas.documents import (
+    BrowserEmbeddingsBatch,
+    BrowserEmbeddingStatus,
+    BrowserIndexBatch,
+    BrowserIndexChunk,
+    BrowserIndexProgress,
     DocumentChunkListResponse,
     DocumentChunkResponse,
     DocumentFundSummary,
@@ -44,7 +50,7 @@ router = APIRouter(prefix="/documents", tags=["documents"])
 logger = get_logger("api.documents")
 
 
-def _serialize_document(doc: Document) -> DocumentSummaryResponse:
+def _serialize_document(doc: Document, browser_chunks_embedded: int = 0) -> DocumentSummaryResponse:
     fund_summary = None
     if doc.fund is not None:
         fund_summary = DocumentFundSummary(scheme_code=doc.fund.scheme_code, name=doc.fund.name)
@@ -62,6 +68,7 @@ def _serialize_document(doc: Document) -> DocumentSummaryResponse:
         chunk_count=doc.chunk_count,
         embedding_status=doc.embedding_status,
         embedding_model=doc.embedding_model,
+        browser_chunks_embedded=browser_chunks_embedded,
         created_at=doc.created_at,
     )
 
@@ -114,6 +121,7 @@ async def get_documents_status(
             documents_ready=raw["documents_ready"],
             chunks_total=raw["chunks_total"],
             chunks_embedded=raw["chunks_embedded"],
+            browser_embedding=BrowserEmbeddingStatus(**raw["browser_embedding"]),
             limits=DocumentLimitsResponse(**raw["limits"]),
         )
     )
@@ -155,8 +163,10 @@ async def search_documents(
         query=payload.query,
         scheme_code=payload.scheme_code,
         document_id=payload.document_id,
+        doc_type=payload.doc_type,
         limit=payload.limit,
         embedder=embedder,
+        browser_embedding=payload.browser_embedding,
     )
     return SuccessEnvelope(
         data=DocumentSearchResponse(
@@ -250,9 +260,12 @@ async def list_documents(
         limit=limit,
         offset=offset,
     )
+    counts = await DocumentRepository.browser_embedding_counts(
+        session, current_user.id, [doc.id for doc in docs]
+    )
     return SuccessEnvelope(
         data=DocumentListResponse(
-            items=[_serialize_document(d) for d in docs],
+            items=[_serialize_document(d, counts.get(d.id, 0)) for d in docs],
             has_more=has_more,
         )
     )
@@ -272,7 +285,8 @@ async def get_document(
     """Fetch metadata for a single user-owned document (404 otherwise)."""
     response.headers["Cache-Control"] = "no-store"
     doc = await DocumentService.get_document(session, document_id, current_user.id)
-    return SuccessEnvelope(data=_serialize_document(doc))
+    counts = await DocumentRepository.browser_embedding_counts(session, current_user.id, [doc.id])
+    return SuccessEnvelope(data=_serialize_document(doc, counts.get(doc.id, 0)))
 
 
 @router.delete(
@@ -326,13 +340,81 @@ async def list_document_chunks(
                     section=c.section,
                     text=c.content,
                     char_count=c.char_count,
-                    has_embedding=c.embedding is not None,
+                    has_embedding=c.embedding is not None or c.browser_embedding is not None,
                 )
                 for c in chunks
             ],
             has_more=has_more,
         )
     )
+
+
+@router.get("/{document_id}/browser-embeddings", response_model=SuccessEnvelope[BrowserIndexBatch])
+async def get_browser_index_batch(
+    document_id: UUID,
+    current_user: CurrentUser,
+    response: Response,
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> SuccessEnvelope[BrowserIndexBatch]:
+    """Return up to one batch of own document chunks needing browser embeddings."""
+    response.headers["Cache-Control"] = "no-store"
+    await DocumentService.get_browser_index_document(session, document_id, current_user.id)
+    chunks = await DocumentRepository.pending_browser_chunks(session, current_user.id, document_id)
+    return SuccessEnvelope(
+        data=BrowserIndexBatch(
+            items=[
+                BrowserIndexChunk(
+                    id=c.id, chunk_type=c.chunk_type, section=c.section, text=c.content
+                )
+                for c in chunks
+            ]
+        )
+    )
+
+
+@router.put(
+    "/{document_id}/browser-embeddings", response_model=SuccessEnvelope[BrowserIndexProgress]
+)
+async def save_browser_index_batch(
+    document_id: UUID,
+    payload: BrowserEmbeddingsBatch,
+    current_user: CurrentUser,
+    response: Response,
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    redis_client: Annotated[redis_async.Redis, Depends(get_redis_client)],
+    clock: Annotated[datetime, Depends(get_clock)],
+) -> SuccessEnvelope[BrowserIndexProgress]:
+    """Save validated browser vectors for one owned document atomically."""
+    response.headers["Cache-Control"] = "no-store"
+    rate = await check_rate_limit(
+        redis_client,
+        prefix="doc_browser_index",
+        identifier=str(current_user.id),
+        limit=180,
+        window_seconds=60,
+        now_timestamp=int(clock.timestamp()),
+    )
+    if not rate.allowed:
+        raise RateLimitedError(
+            "Document indexing is busy. Please wait.", retry_after=rate.retry_after
+        )
+
+    vectors = {item.chunk_id: (item.vector, item.passages) for item in payload.items}
+    if len(vectors) != len(payload.items):
+        raise ValidationError("Each chunk can only occur once per batch")
+    await DocumentService.get_browser_index_document(
+        session, document_id, current_user.id, for_update=True
+    )
+    saved = await DocumentRepository.save_browser_embeddings(
+        session, current_user.id, document_id, vectors
+    )
+    if not saved:
+        raise ValidationError("The chunks in this batch do not belong to this document")
+    counts = await DocumentRepository.browser_embedding_counts(
+        session, current_user.id, [document_id]
+    )
+    await session.commit()
+    return SuccessEnvelope(data=BrowserIndexProgress(chunks_embedded=counts.get(document_id, 0)))
 
 
 @router.post(

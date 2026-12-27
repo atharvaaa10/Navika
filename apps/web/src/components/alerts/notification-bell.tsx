@@ -68,20 +68,22 @@ export function NotificationBell() {
     <div ref={containerRef} className="relative">
       <Button
         type="button"
-        variant="ghost"
-        size="sm"
+        variant="outline"
+        size="icon"
+        aria-expanded={open}
         aria-label={
           unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications, 0 unread"
         }
         data-testid="notification-bell-button"
-        className="relative inline-flex items-center gap-1.5 px-2"
+        className="relative inline-flex items-center"
         onClick={() => setOpen((prev) => !prev)}
+        onKeyDown={(event) => { if (event.key === "Escape") setOpen(false); }}
       >
         <Bell className="h-4 w-4" />
         <Badge
-          variant={unreadCount > 0 ? "destructive" : "secondary"}
+          variant="default"
           data-testid="notification-bell-count"
-          className="h-5 min-w-5 px-1.5 text-[11px] font-mono"
+          className={unreadCount === 0 ? "hidden" : "absolute -right-1.5 -top-1.5 h-4 min-w-4 justify-center rounded-full border border-white px-1 text-[9px]"}
         >
           {unreadCount}
         </Badge>
@@ -92,7 +94,7 @@ export function NotificationBell() {
         <div
           role="region"
           aria-label="Recent notifications"
-          className="absolute right-0 mt-2 w-80 sm:w-96 rounded-lg border bg-popover text-popover-foreground shadow-lg z-50"
+          className="fixed inset-x-3 top-14 z-50 mt-1 rounded-lg border bg-popover text-popover-foreground shadow-lg sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:w-80"
         >
           <div className="flex items-center justify-between border-b px-3 py-2">
             <span className="text-sm font-semibold">Notifications ({unreadCount} unread)</span>

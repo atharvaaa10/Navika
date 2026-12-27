@@ -46,16 +46,37 @@ test.describe("Phase 11 Alerts & Notifications E2E Flow", () => {
     await page.waitForURL("**/dashboard", { timeout: 15000 });
     await page.waitForLoadState("networkidle");
 
+    // Hold the initial empty portfolio response until after creating the portfolio.
+    // The post-create refresh must supersede that earlier read.
+    let releaseInitialList!: () => void;
+    let initialListCaptured!: () => void;
+    const holdInitialList = new Promise<void>((resolve) => { releaseInitialList = resolve; });
+    const initialListReady = new Promise<void>((resolve) => { initialListCaptured = resolve; });
+    let interceptInitialList = true;
+    await page.route("**/api/v1/portfolios", async (route) => {
+      if (!interceptInitialList || route.request().method() !== "GET") return route.continue();
+      interceptInitialList = false;
+      const original = await route.fetch();
+      initialListCaptured();
+      await holdInitialList;
+      await route.fulfill({ response: original });
+    });
+
     // 2. Create portfolio, set targets (60/30/10), and buy equity fund (100% equity => 40% drift)
     await page.click('a[href="/portfolios"]');
     await page.waitForURL("**/portfolios", { timeout: 15000 });
-    await page.click("button:has-text('Create Portfolio')");
+    await initialListReady;
+    await page.getByRole("button", { name: "Create Portfolio", exact: true }).first().click();
     await page.fill("#portfolio-name", "Phase 11 Alerts Portfolio");
     await page.fill("#portfolio-desc", "E2E portfolio for alert evaluation");
     await page.click('button[type="submit"]:has-text("Create Portfolio")');
 
     const portfolioLink = page.locator('a:has-text("Phase 11 Alerts Portfolio")').first();
-    await expect(portfolioLink).toBeVisible({ timeout: 10000 });
+    try {
+      await expect(portfolioLink).toBeVisible({ timeout: 10000 });
+    } finally {
+      releaseInitialList();
+    }
     await portfolioLink.click();
     await page.waitForURL("**/portfolios/*", { timeout: 15000 });
     await page.waitForLoadState("networkidle");
@@ -78,7 +99,8 @@ test.describe("Phase 11 Alerts & Notifications E2E Flow", () => {
     await page.waitForTimeout(1000);
 
     // 3. Navigate to /alerts & check header bell starts at 0
-    await page.click('a[href="/alerts"]');
+    await page.getByRole("navigation", { name: "Main navigation" }).getByText("More", { exact: true }).click();
+    await page.getByRole("link", { name: "Alerts", exact: true }).click();
     await page.waitForURL("**/alerts", { timeout: 15000 });
     await page.waitForLoadState("networkidle");
     const bellCount = page.getByTestId("notification-bell-count");

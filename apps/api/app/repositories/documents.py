@@ -6,10 +6,14 @@ from typing import Any
 
 from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import defer, selectinload
 
-from app.core.constants import RETRIEVAL_CANDIDATES
-from app.models.document import Document, DocumentChunk, DocumentUpload
+from app.core.constants import (
+    BROWSER_EMBEDDING_BATCH_SIZE,
+    BROWSER_EMBEDDING_MODEL,
+    RETRIEVAL_CANDIDATES,
+)
+from app.models.document import Document, DocumentBrowserPassage, DocumentChunk, DocumentUpload
 from app.models.fund import Fund
 from app.services.doc_chunker import DocumentChunkData
 from app.services.retrieval_rank import CandidateChunk
@@ -63,6 +67,8 @@ class DocumentRepository:
         session: AsyncSession,
         document_id: uuid.UUID,
         user_id: uuid.UUID,
+        *,
+        for_update: bool = False,
     ) -> Document | None:
         """Fetch user-owned document."""
         stmt = (
@@ -70,6 +76,8 @@ class DocumentRepository:
             .options(selectinload(Document.fund))
             .where(Document.id == document_id, Document.user_id == user_id)
         )
+        if for_update:
+            stmt = stmt.with_for_update()
         res = await session.execute(stmt)
         return res.scalar_one_or_none()
 
@@ -340,6 +348,7 @@ class DocumentRepository:
         *,
         scheme_code: int | None = None,
         document_id: uuid.UUID | None = None,
+        doc_type: str | None = None,
     ) -> int:
         """Count ready documents owned by user (optionally filtered)."""
         stmt = select(func.count(Document.id)).where(
@@ -352,6 +361,8 @@ class DocumentRepository:
             )
         if document_id is not None:
             stmt = stmt.where(Document.id == document_id)
+        if doc_type is not None:
+            stmt = stmt.where(Document.doc_type == doc_type)
         res = await session.execute(stmt)
         return int(res.scalar_one() or 0)
 
@@ -362,23 +373,31 @@ class DocumentRepository:
         *,
         scheme_code: int | None = None,
         document_id: uuid.UUID | None = None,
+        doc_type: str | None = None,
+        browser_model: str | None = None,
     ) -> bool:
         """Return True if at least one embedded chunk exists in user's filtered scope."""
+        embedding = DocumentChunk.browser_embedding if browser_model else DocumentChunk.embedding
         stmt = (
             select(DocumentChunk.id)
             .join(Document, DocumentChunk.document_id == Document.id)
             .where(
                 DocumentChunk.user_id == user_id,
+                Document.user_id == user_id,
                 Document.status == "ready",
-                DocumentChunk.embedding.is_not(None),
+                embedding.is_not(None),
             )
         )
+        if browser_model is not None:
+            stmt = stmt.where(DocumentChunk.browser_embedding_model == browser_model)
         if scheme_code is not None:
             stmt = stmt.join(Fund, Document.fund_id == Fund.id).where(
                 Fund.scheme_code == scheme_code
             )
         if document_id is not None:
             stmt = stmt.where(Document.id == document_id)
+        if doc_type is not None:
+            stmt = stmt.where(Document.doc_type == doc_type)
         stmt = stmt.limit(1)
         res = await session.execute(stmt)
         return res.scalar_one_or_none() is not None
@@ -391,6 +410,7 @@ class DocumentRepository:
         tsquery_str: str,
         scheme_code: int | None = None,
         document_id: uuid.UUID | None = None,
+        doc_type: str | None = None,
         limit: int = RETRIEVAL_CANDIDATES,
     ) -> list[CandidateChunk]:
         """Run Postgres `simple` FTS ranking scoped to user's ready documents."""
@@ -406,10 +426,12 @@ class DocumentRepository:
             .outerjoin(Fund, Document.fund_id == Fund.id)
             .where(
                 DocumentChunk.user_id == user_id,
+                Document.user_id == user_id,
                 Document.status == "ready",
                 or_(
                     DocumentChunk.content_tsv.op("@@")(tsq),
                     section_tsv.op("@@")(tsq),
+                    title_tsv.op("@@")(tsq),
                 ),
             )
         )
@@ -417,6 +439,8 @@ class DocumentRepository:
             stmt = stmt.where(Fund.scheme_code == scheme_code)
         if document_id is not None:
             stmt = stmt.where(Document.id == document_id)
+        if doc_type is not None:
+            stmt = stmt.where(Document.doc_type == doc_type)
 
         stmt = stmt.order_by(rank_expr.desc(), DocumentChunk.chunk_index.asc()).limit(limit)
         res = await session.execute(stmt)
@@ -450,24 +474,41 @@ class DocumentRepository:
         query_vector: list[float],
         scheme_code: int | None = None,
         document_id: uuid.UUID | None = None,
+        doc_type: str | None = None,
+        browser_model: str | None = None,
         limit: int = RETRIEVAL_CANDIDATES,
     ) -> list[CandidateChunk]:
         """Run pgvector exact cosine distance search scoped to user's ready documents."""
-        dist_expr = DocumentChunk.embedding.cosine_distance(query_vector)
+        embedding = DocumentChunk.browser_embedding if browser_model else DocumentChunk.embedding
+        dist_expr = embedding.cosine_distance(query_vector)
+        if browser_model is not None:
+            focused_distance = (
+                select(func.min(DocumentBrowserPassage.embedding.cosine_distance(query_vector)))
+                .where(DocumentBrowserPassage.chunk_id == DocumentChunk.id)
+                .correlate(DocumentChunk)
+                .scalar_subquery()
+            )
+            dist_expr = func.least(dist_expr, func.coalesce(focused_distance, dist_expr))
         stmt = (
             select(DocumentChunk, Document, Fund, dist_expr.label("cosine_dist"))
+            .options(defer(DocumentChunk.embedding), defer(DocumentChunk.browser_embedding))
             .join(Document, DocumentChunk.document_id == Document.id)
             .outerjoin(Fund, Document.fund_id == Fund.id)
             .where(
                 DocumentChunk.user_id == user_id,
+                Document.user_id == user_id,
                 Document.status == "ready",
-                DocumentChunk.embedding.is_not(None),
+                embedding.is_not(None),
             )
         )
+        if browser_model is not None:
+            stmt = stmt.where(DocumentChunk.browser_embedding_model == browser_model)
         if scheme_code is not None:
             stmt = stmt.where(Fund.scheme_code == scheme_code)
         if document_id is not None:
             stmt = stmt.where(Document.id == document_id)
+        if doc_type is not None:
+            stmt = stmt.where(Document.doc_type == doc_type)
 
         stmt = stmt.order_by(dist_expr.asc(), DocumentChunk.chunk_index.asc()).limit(limit)
         res = await session.execute(stmt)
@@ -496,8 +537,10 @@ class DocumentRepository:
         return candidates
 
     @staticmethod
-    async def get_status_counts(session: AsyncSession, user_id: uuid.UUID) -> tuple[int, int, int]:
-        """Return (documents_ready, chunks_total, chunks_embedded) for user."""
+    async def get_status_counts(
+        session: AsyncSession, user_id: uuid.UUID
+    ) -> tuple[int, int, int, int]:
+        """Count ready documents, all chunks, server vectors, and current browser vectors."""
         docs_res = await session.execute(
             select(func.count(Document.id)).where(
                 Document.user_id == user_id, Document.status == "ready"
@@ -509,6 +552,9 @@ class DocumentRepository:
             select(
                 func.count(DocumentChunk.id),
                 func.count(DocumentChunk.embedding),
+                func.count(DocumentChunk.browser_embedding).filter(
+                    DocumentChunk.browser_embedding_model == BROWSER_EMBEDDING_MODEL
+                ),
             )
             .join(Document, DocumentChunk.document_id == Document.id)
             .where(
@@ -517,7 +563,82 @@ class DocumentRepository:
             )
         )
         row = chunks_res.one()
-        return docs_ready, int(row[0] or 0), int(row[1] or 0)
+        return docs_ready, int(row[0]), int(row[1]), int(row[2])
+
+    @staticmethod
+    async def browser_embedding_counts(
+        session: AsyncSession, user_id: uuid.UUID, document_ids: list[uuid.UUID]
+    ) -> dict[uuid.UUID, int]:
+        if not document_ids:
+            return {}
+        stmt = (
+            select(DocumentChunk.document_id, func.count(DocumentChunk.browser_embedding))
+            .where(
+                DocumentChunk.user_id == user_id,
+                DocumentChunk.document_id.in_(document_ids),
+                DocumentChunk.browser_embedding_model == BROWSER_EMBEDDING_MODEL,
+            )
+            .group_by(DocumentChunk.document_id)
+        )
+        return {document_id: count for document_id, count in (await session.execute(stmt)).all()}
+
+    @staticmethod
+    async def pending_browser_chunks(
+        session: AsyncSession, user_id: uuid.UUID, document_id: uuid.UUID
+    ) -> list[DocumentChunk]:
+        stmt = (
+            select(DocumentChunk)
+            .where(
+                DocumentChunk.user_id == user_id,
+                DocumentChunk.document_id == document_id,
+                or_(
+                    DocumentChunk.browser_embedding.is_(None),
+                    DocumentChunk.browser_embedding_model.is_distinct_from(BROWSER_EMBEDDING_MODEL),
+                ),
+            )
+            .order_by(DocumentChunk.chunk_index)
+            .limit(BROWSER_EMBEDDING_BATCH_SIZE)
+        )
+        return list((await session.scalars(stmt)).all())
+
+    @staticmethod
+    async def save_browser_embeddings(
+        session: AsyncSession,
+        user_id: uuid.UUID,
+        document_id: uuid.UUID,
+        vectors: dict[uuid.UUID, tuple[list[float], list[list[float]]]],
+    ) -> bool:
+        stmt = select(DocumentChunk).where(
+            DocumentChunk.user_id == user_id,
+            DocumentChunk.document_id == document_id,
+            DocumentChunk.id.in_(vectors),
+        )
+        chunks = list((await session.scalars(stmt)).all())
+        if len(chunks) != len(vectors):
+            return False
+        changed = [
+            chunk
+            for chunk in chunks
+            if chunk.browser_embedding is None
+            or chunk.browser_embedding_model != BROWSER_EMBEDDING_MODEL
+        ]
+        if not changed:
+            return True
+        await session.execute(
+            delete(DocumentBrowserPassage).where(
+                DocumentBrowserPassage.chunk_id.in_([chunk.id for chunk in changed])
+            )
+        )
+        for chunk in changed:
+            whole_vector, passages = vectors[chunk.id]
+            chunk.browser_embedding = whole_vector
+            chunk.browser_embedding_model = BROWSER_EMBEDDING_MODEL
+            session.add_all(
+                DocumentBrowserPassage(chunk_id=chunk.id, position=position, embedding=vector)
+                for position, vector in enumerate(passages)
+            )
+        await session.flush()
+        return True
 
     @staticmethod
     async def purge_stale_uploads_and_timeouts(

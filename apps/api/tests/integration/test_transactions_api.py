@@ -95,6 +95,40 @@ async def test_add_transaction_derivation_and_ensure_tracked(
 
 
 @pytest.mark.asyncio
+async def test_same_fund_batch_is_atomic_and_uses_ledger_order(
+    client: AsyncClient, test_session: AsyncSession
+) -> None:
+    headers = await _get_auth_headers(client, "txn_batch@example.com")
+    fund = await _seed_test_fund(test_session, scheme_code=100090)
+    portfolio = await client.post("/api/v1/portfolios", json={"name": "Batch"}, headers=headers)
+    ledger = f"/api/v1/portfolios/{portfolio.json()['data']['id']}/transactions"
+
+    buy = {"txn_type": "buy", "txn_date": "2026-08-03", "amount": "5000.00", "nav": "50"}
+    sell = {"txn_type": "sell", "txn_date": "2026-11-02", "units": "20", "nav": "60"}
+    rejected = await client.post(
+        f"{ledger}/batch",
+        json={"scheme_code": fund.scheme_code, "transactions": [buy, {**sell, "units": "101"}]},
+        headers=headers,
+    )
+    assert rejected.status_code == 409
+    empty = await client.get(ledger, headers=headers)
+    assert empty.json()["data"]["items"] == []
+
+    saved = await client.post(
+        f"{ledger}/batch",
+        json={"scheme_code": fund.scheme_code, "transactions": [sell, buy]},
+        headers=headers,
+    )
+    assert saved.status_code == 201
+    assert [item["txn_type"] for item in saved.json()["data"]["items"]] == ["sell", "buy"]
+    ordered = (await client.get(ledger, headers=headers)).json()["data"]["items"]
+    assert [(item["txn_type"], item["units"]) for item in ordered] == [
+        ("buy", "100.0000"),
+        ("sell", "20.0000"),
+    ]
+
+
+@pytest.mark.asyncio
 async def test_amount_mismatch_tolerance_rejection(
     client: AsyncClient, test_session: AsyncSession
 ) -> None:

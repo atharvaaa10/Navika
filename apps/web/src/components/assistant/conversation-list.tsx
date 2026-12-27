@@ -46,14 +46,13 @@ export function ConversationList({
             return (
               <div
                 key={c.id}
-                onClick={() => onSelect(c.id)}
-                className={`group flex items-center justify-between rounded-md p-2 text-xs cursor-pointer transition-colors ${
+                className={`group flex items-center justify-between rounded-md p-1 text-xs transition-colors ${
                   isActive
                     ? "bg-primary text-primary-foreground font-medium"
                     : "hover:bg-accent text-foreground"
                 }`}
               >
-                <div className="flex-1 min-w-0 pr-2">
+                <button type="button" onClick={() => onSelect(c.id)} aria-pressed={isActive} className="min-w-0 flex-1 rounded p-2 text-left">
                   <div className="truncate">{c.title || "Untitled chat"}</div>
                   <div
                     className={`text-[10px] truncate ${
@@ -62,16 +61,14 @@ export function ConversationList({
                   >
                     {c.message_count} {c.message_count === 1 ? "msg" : "msgs"}
                   </div>
-                </div>
+                </button>
                 <button
                   type="button"
                   title="Delete chat"
                   aria-label="Delete chat"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onDelete(c.id);
-                  }}
-                  className={`opacity-0 group-hover:opacity-100 p-1 hover:text-destructive rounded transition-opacity ${
+                  disabled={loading}
+                  onClick={() => onDelete(c.id)}
+                  className={`shrink-0 rounded p-2 transition-colors hover:text-destructive disabled:opacity-50 ${
                     isActive ? "text-primary-foreground/90 hover:text-white" : "text-muted-foreground"
                   }`}
                 >
@@ -91,6 +88,7 @@ export function ConversationList({
                 variant="destructive"
                 size="sm"
                 className="h-7 flex-1 text-[11px]"
+                disabled={loading}
                 onClick={() => {
                   onClearAll();
                   setConfirmClear(false);

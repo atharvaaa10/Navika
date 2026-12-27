@@ -68,7 +68,7 @@ test.describe("Phase 7 AI Assistant and Goal Setup Flow", () => {
     await page.waitForLoadState("networkidle");
 
     // Check Assistant page loaded
-    const pageHeading = page.locator("text=Chats");
+    const pageHeading = page.getByRole("heading", { name: "Chats", exact: true });
     await expect(pageHeading).toBeVisible();
 
     // --- STEP 3: Create a new chat ---
@@ -85,7 +85,7 @@ test.describe("Phase 7 AI Assistant and Goal Setup Flow", () => {
 
     // Verify persistent educational disclaimer is visible
     await expect(
-      page.locator("text=FolioPilot Assistant provides educational and analytical information only"),
+      page.locator("text=Navika Assistant provides educational and analytical information only"),
     ).toBeVisible();
 
     // --- STEP 4: Reload page and verify persistence ---

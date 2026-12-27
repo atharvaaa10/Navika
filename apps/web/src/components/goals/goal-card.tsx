@@ -7,6 +7,7 @@ import { GoalProbabilityPanel } from "@/components/goals/goal-probability-panel"
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 import { formatDate, formatInr, formatPercent } from "@/lib/format";
 import type { GoalResponse } from "@/lib/schemas/contract";
 
@@ -14,9 +15,11 @@ interface GoalCardProps {
   goal: GoalResponse;
   onEdit: (goal: GoalResponse) => void;
   onDelete: (goalId: string) => void;
+  selected?: boolean;
+  onSelect?: () => void;
 }
 
-export function GoalCard({ goal, onEdit, onDelete }: GoalCardProps) {
+export function GoalCard({ goal, onEdit, onDelete, selected, onSelect }: GoalCardProps) {
   const [showProbability, setShowProbability] = React.useState(false);
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -53,12 +56,12 @@ export function GoalCard({ goal, onEdit, onDelete }: GoalCardProps) {
   const clampedProgress = Math.min(100, Math.max(0, progressNum));
 
   return (
-    <Card className="flex flex-col justify-between shadow-sm">
-      <CardHeader className="pb-3">
+    <Card className={cn("flex flex-col justify-between", selected && "border-primary ring-1 ring-primary")}>
+      <CardHeader className="p-4 pb-3 sm:p-5 sm:pb-3">
         <div className="flex items-start justify-between gap-2">
           <div>
-            <CardTitle className="text-lg font-bold">{goal.name}</CardTitle>
-            <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
+            <CardTitle className="text-lg font-semibold">{goal.name}</CardTitle>
+            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
               <Calendar className="h-3.5 w-3.5" />
               <span>Target: {formatDate(goal.target_date)}</span>
               <span>•</span>
@@ -69,10 +72,10 @@ export function GoalCard({ goal, onEdit, onDelete }: GoalCardProps) {
         </div>
       </CardHeader>
 
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-4 px-4 sm:px-5">
         {/* Progress Bar */}
         <div>
-          <div className="flex justify-between text-xs font-semibold mb-1">
+          <div className="mb-1 flex flex-wrap justify-between gap-1 text-xs font-medium">
             <span>Progress: {formatPercent(goal.projection.progress_pct)}</span>
             <span className="font-mono">
               {formatInr(goal.inputs.current_value)} of {formatInr(goal.target_amount)}
@@ -95,7 +98,7 @@ export function GoalCard({ goal, onEdit, onDelete }: GoalCardProps) {
         {/* Projection Metrics */}
         <div className="grid grid-cols-2 gap-2 text-xs rounded-lg bg-muted/40 p-3 border">
           <div>
-            <span className="text-muted-foreground">Projected at 12%:</span>
+            <span className="text-muted-foreground">Projected at {formatPercent(goal.projection.assumed_annual_return_pct)}:</span>
             <div className="font-mono font-semibold text-sm">
               {formatInr(goal.projection.projected_value)}
             </div>
@@ -155,11 +158,13 @@ export function GoalCard({ goal, onEdit, onDelete }: GoalCardProps) {
           )}
         </div>
 
-        {showProbability && goal.id && <GoalProbabilityPanel goalId={goal.id} />}
+        {!onSelect && showProbability && goal.id && <GoalProbabilityPanel goalId={goal.id} />}
       </CardContent>
 
-      <CardFooter className="pt-2 border-t flex justify-between gap-2">
-        {goal.id ? (
+      <CardFooter className="flex flex-wrap justify-between gap-2 border-t px-4 pb-3 pt-3 sm:px-5">
+        {onSelect ? (
+          <a href="#goal-projection" onClick={onSelect} aria-current={selected ? "true" : undefined} className="inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-primary hover:bg-accent"><Sparkles className="size-3.5" /> Probability</a>
+        ) : goal.id ? (
           <Button
             type="button"
             variant={showProbability ? "secondary" : "outline"}

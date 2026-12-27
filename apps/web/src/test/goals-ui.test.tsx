@@ -1,3 +1,4 @@
+import { QueryProvider } from "@/components/providers/query-provider";
 import * as React from "react";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
@@ -40,7 +41,7 @@ describe("Goals UI Components", () => {
         />
       );
 
-      expect(screen.getByText(goalDetailFixture.name)).toBeInTheDocument();
+      expect(screen.getByText(goalDetailFixture.name, { exact: true })).toBeInTheDocument();
       // Progress percentage
       expect(screen.getByText(/40\.00%/)).toBeInTheDocument();
       // Target amount
@@ -59,7 +60,7 @@ describe("Goals UI Components", () => {
       vi.mocked(goalsApi.listGoals).mockResolvedValueOnce([]);
       vi.mocked(portfoliosApi.listPortfolios).mockResolvedValueOnce([]);
 
-      render(<GoalsPage />);
+      render(<QueryProvider><GoalsPage /></QueryProvider>);
 
       await waitFor(() => {
         expect(screen.getByText("No Goals Created Yet")).toBeInTheDocument();
@@ -71,10 +72,10 @@ describe("Goals UI Components", () => {
       vi.mocked(goalsApi.listGoals).mockResolvedValueOnce([goalDetailFixture]);
       vi.mocked(portfoliosApi.listPortfolios).mockResolvedValueOnce([]);
 
-      render(<GoalsPage />);
+      render(<QueryProvider><GoalsPage /></QueryProvider>);
 
       await waitFor(() => {
-        expect(screen.getByText(goalDetailFixture.name)).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: goalDetailFixture.name })).toBeInTheDocument();
       });
       expect(screen.getByRole("button", { name: /Create Goal/i })).toBeInTheDocument();
     });

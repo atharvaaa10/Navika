@@ -18,7 +18,7 @@ describe("Phase 7 Assistant SSR Hydration Safety", () => {
         onStopStreaming={() => {}}
       />,
     );
-    expect(html).toContain("Welcome to FolioPilot Assistant");
+    expect(html).toContain("Welcome to Navika Assistant");
   });
 
   it("renders ConversationList to string without throwing", () => {

@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.ai.embeddings import EmbeddingClient
 from app.core.config import Settings, get_settings
 from app.core.constants import (
+    BROWSER_EMBEDDING_MIN_COSINE,
     PASSAGE_MAX_CHARS,
     RETRIEVAL_CANDIDATES,
     RETRIEVAL_MIN_KEYWORD_OVERLAP,
@@ -18,6 +19,7 @@ from app.core.constants import (
 from app.core.errors import ValidationError
 from app.core.logging import get_logger
 from app.repositories.documents import DocumentRepository
+from app.schemas.documents import BrowserQueryEmbedding
 from app.services.retrieval_rank import RankedPassage, apply_relevance_gate, fuse_rrf
 from app.services.search_query import (
     DOC_QUERY_MAX_CHARS,
@@ -49,8 +51,10 @@ class RetrievalService:
         query: str,
         scheme_code: int | None = None,
         document_id: uuid.UUID | None = None,
+        doc_type: str | None = None,
         limit: int = 4,
         embedder: EmbeddingClient | None = None,
+        browser_embedding: BrowserQueryEmbedding | None = None,
         settings: Settings | None = None,
     ) -> RetrievalOutcome:
         """Search user's ready documents returning ranked gated passages or refusal reason."""
@@ -77,6 +81,7 @@ class RetrievalService:
             user_id,
             scheme_code=scheme_code,
             document_id=document_id,
+            doc_type=doc_type,
         )
         if ready_count == 0:
             return RetrievalOutcome(
@@ -93,6 +98,7 @@ class RetrievalService:
             tsquery_str=tsquery_str,
             scheme_code=scheme_code,
             document_id=document_id,
+            doc_type=doc_type,
             limit=RETRIEVAL_CANDIDATES,
         )
 
@@ -101,23 +107,32 @@ class RetrievalService:
         retrieval_mode = "keyword_only"
         embedding_unavailable = False
 
-        if embedder is not None:
+        browser_model = browser_embedding.model if browser_embedding else None
+        if browser_embedding is not None or embedder is not None:
             has_vec = await DocumentRepository.has_embedded_chunks(
                 session,
                 user_id,
                 scheme_code=scheme_code,
                 document_id=document_id,
+                doc_type=doc_type,
+                browser_model=browser_model,
             )
             if has_vec:
                 try:
-                    emb_res = await embedder.embed([trimmed_query], kind="query")
-                    if emb_res.vectors:
+                    vectors = []
+                    if browser_embedding is not None:
+                        vectors = [browser_embedding.vector]
+                    elif embedder is not None:
+                        vectors = (await embedder.embed([trimmed_query], kind="query")).vectors
+                    if vectors:
                         vector_candidates = await DocumentRepository.search_vector_candidates(
                             session,
                             user_id=user_id,
-                            query_vector=emb_res.vectors[0],
+                            query_vector=vectors[0],
                             scheme_code=scheme_code,
                             document_id=document_id,
+                            doc_type=doc_type,
+                            browser_model=browser_model,
                             limit=RETRIEVAL_CANDIDATES,
                         )
                         retrieval_mode = "hybrid"
@@ -134,7 +149,9 @@ class RetrievalService:
         fused = fuse_rrf(keyword_candidates, vector_candidates, rrf_k=RRF_K)
 
         # 5. Relevance gate & per-page cap
-        min_cosine = active_settings.RETRIEVAL_MIN_COSINE
+        min_cosine = (
+            BROWSER_EMBEDDING_MIN_COSINE if browser_model else active_settings.RETRIEVAL_MIN_COSINE
+        )
         passages = apply_relevance_gate(
             fused,
             query_tokens,

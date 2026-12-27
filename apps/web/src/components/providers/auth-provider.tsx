@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { apiClient, clearAccessToken, requestTokenRefresh, setAccessToken } from "@/lib/api";
 
 export interface UserProfile {
@@ -11,7 +12,7 @@ export interface UserProfile {
   last_login_at?: string | null;
 }
 
-export type AuthStatus = "loading" | "authenticated" | "unauthenticated";
+export type AuthStatus = "loading" | "authenticated" | "unauthenticated" | "signed-out";
 
 export interface AuthContextValue {
   status: AuthStatus;
@@ -26,8 +27,10 @@ const AuthContext = React.createContext<AuthContextValue | undefined>(undefined)
 const AUTH_CHANNEL_NAME = "foliopilot_auth";
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const queryClient = useQueryClient();
   const [status, setStatus] = React.useState<AuthStatus>("loading");
   const [user, setUser] = React.useState<UserProfile | null>(null);
+  const authChannel = React.useRef<BroadcastChannel | null>(null);
 
   // Initialize and bootstrap authentication state on mount
   React.useEffect(() => {
@@ -52,6 +55,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } catch {
         if (isMounted) {
           clearAccessToken();
+          queryClient.clear();
           setUser(null);
           setStatus("unauthenticated");
         }
@@ -61,12 +65,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     bootstrap();
 
     // Cross-tab logout synchronization via BroadcastChannel
-    let channel: BroadcastChannel | null = null;
     if (typeof window !== "undefined" && "BroadcastChannel" in window) {
-      channel = new BroadcastChannel(AUTH_CHANNEL_NAME);
+      const channel = new BroadcastChannel(AUTH_CHANNEL_NAME);
+      authChannel.current = channel;
       channel.onmessage = (event) => {
         if (event.data === "logout") {
           clearAccessToken();
+          queryClient.clear();
           setUser(null);
           setStatus("unauthenticated");
         }
@@ -75,11 +80,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       isMounted = false;
-      if (channel) {
-        channel.close();
-      }
+      authChannel.current?.close();
+      authChannel.current = null;
     };
-  }, []);
+  }, [queryClient]);
 
   const loginSuccess = React.useCallback(async (token: string, directUser?: UserProfile) => {
     setAccessToken(token);
@@ -108,16 +112,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Ignore network failures on logout
     } finally {
       clearAccessToken();
+      queryClient.clear();
       setUser(null);
-      setStatus("unauthenticated");
+      setStatus("signed-out");
 
-      if (typeof window !== "undefined" && "BroadcastChannel" in window) {
-        const channel = new BroadcastChannel(AUTH_CHANNEL_NAME);
-        channel.postMessage("logout");
-        channel.close();
-      }
+      authChannel.current?.postMessage("logout");
     }
-  }, []);
+  }, [queryClient]);
 
   const logoutAll = React.useCallback(async () => {
     try {
@@ -128,16 +129,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Ignore errors
     } finally {
       clearAccessToken();
+      queryClient.clear();
       setUser(null);
-      setStatus("unauthenticated");
+      setStatus("signed-out");
 
-      if (typeof window !== "undefined" && "BroadcastChannel" in window) {
-        const channel = new BroadcastChannel(AUTH_CHANNEL_NAME);
-        channel.postMessage("logout");
-        channel.close();
-      }
+      authChannel.current?.postMessage("logout");
     }
-  }, []);
+  }, [queryClient]);
 
   const value = React.useMemo<AuthContextValue>(
     () => ({

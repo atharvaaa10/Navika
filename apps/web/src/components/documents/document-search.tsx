@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { Search, AlertTriangle } from "lucide-react";
 import { DocumentSearchResponse } from "@/lib/schemas/contract";
-import { documentsApi, mapDocumentErrorMessage } from "@/lib/documents-api";
+import { documentsApi, mapDocumentErrorMessage, type BrowserQueryEmbedding } from "@/lib/documents-api";
 import { formatDate } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,13 +25,14 @@ import {
 } from "@/components/ui/select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 
-export function DocumentSearch() {
+export function DocumentSearch({ embedQuery }: { embedQuery?: (query: string) => Promise<BrowserQueryEmbedding> } = {}) {
   const [query, setQuery] = useState("");
   const [docType, setDocType] = useState<string>("all");
   const [schemeCode, setSchemeCode] = useState("");
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<DocumentSearchResponse | null>(null);
+  const [browserFallback, setBrowserFallback] = useState(false);
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -41,18 +42,28 @@ export function DocumentSearch() {
       return;
     }
     setError(null);
+    setResult(null);
+    setBrowserFallback(false);
     setSearching(true);
     try {
       const parsedCode = schemeCode.trim()
-        ? Number.parseInt(schemeCode.trim(), 10)
+        ? Number(schemeCode.trim())
         : undefined;
       if (
         schemeCode.trim() &&
-        (parsedCode === undefined || Number.isNaN(parsedCode) || parsedCode <= 0)
+        (parsedCode === undefined || !Number.isSafeInteger(parsedCode) || parsedCode <= 0)
       ) {
         setError("Scheme code must be a positive number.");
         setSearching(false);
         return;
+      }
+      let browserEmbedding: BrowserQueryEmbedding | undefined;
+      if (embedQuery) {
+        try {
+          browserEmbedding = await embedQuery(trimmed);
+        } catch {
+          setBrowserFallback(true);
+        }
       }
       const res = await documentsApi.searchDocuments({
         query: trimmed,
@@ -61,6 +72,7 @@ export function DocumentSearch() {
             ? (docType as "factsheet" | "scheme_document" | "other")
             : undefined,
         scheme_code: parsedCode,
+        browser_embedding: browserEmbedding,
       });
       setResult(res);
     } catch (err) {
@@ -78,12 +90,12 @@ export function DocumentSearch() {
           Search Uploaded Documents
         </CardTitle>
         <CardDescription>
-          Test hybrid / keyword retrieval directly across your ready PDFs and inspect matching passages and scores.
+          Try a scheme name, a term like exit load, or a question about your documents.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <form onSubmit={handleSearch} className="grid gap-3 sm:grid-cols-12 items-end">
-          <div className="sm:col-span-6 space-y-1.5">
+        <form onSubmit={handleSearch} className="grid items-end gap-3 sm:grid-cols-2">
+          <div className="space-y-1.5 sm:col-span-2">
             <Label htmlFor="doc-search-query">Search Query</Label>
             <Input
               id="doc-search-query"
@@ -93,7 +105,7 @@ export function DocumentSearch() {
               maxLength={300}
             />
           </div>
-          <div className="sm:col-span-3 space-y-1.5">
+          <div className="min-w-0 space-y-1.5">
             <Label htmlFor="doc-search-type">Type Filter</Label>
             <Select value={docType} onValueChange={setDocType}>
               <SelectTrigger id="doc-search-type">
@@ -107,7 +119,7 @@ export function DocumentSearch() {
               </SelectContent>
             </Select>
           </div>
-          <div className="sm:col-span-2 space-y-1.5">
+          <div className="min-w-0 space-y-1.5">
             <Label htmlFor="doc-search-scheme">Scheme Code</Label>
             <Input
               id="doc-search-scheme"
@@ -116,9 +128,9 @@ export function DocumentSearch() {
               placeholder="Optional"
             />
           </div>
-          <div className="sm:col-span-1">
+          <div className="sm:col-span-2 sm:justify-self-end">
             <Button type="submit" className="w-full" disabled={searching}>
-              {searching ? "..." : "Search"}
+              {searching ? "Searching…" : "Search"}
             </Button>
           </div>
         </form>
@@ -143,11 +155,11 @@ export function DocumentSearch() {
               </span>
             </div>
 
-            {result.flags.embedding_unavailable && (
+            {(result.flags.embedding_unavailable || (browserFallback && result.retrieval_mode === "keyword_only")) && (
               <Alert className="border-amber-500/30 bg-amber-500/10">
                 <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
                 <AlertDescription className="text-xs text-amber-700 dark:text-amber-300">
-                  Embedding provider was unavailable for this query; fell back to keyword search only.
+                  This search used keywords because semantic matching was unavailable.
                 </AlertDescription>
               </Alert>
             )}

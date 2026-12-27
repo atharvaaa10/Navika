@@ -7,6 +7,7 @@ export interface PollingConfig {
   maxDurationMs?: number;
   checkFn: () => Promise<boolean>;
   onAttempt?: (attempt: number) => void;
+  signal?: AbortSignal;
 }
 
 export async function pollNavHistory({
@@ -14,15 +15,18 @@ export async function pollNavHistory({
   maxDurationMs = 30000,
   checkFn,
   onAttempt,
+  signal,
 }: PollingConfig): Promise<boolean> {
   const startTime = Date.now();
   let attempt = 0;
 
   while (Date.now() - startTime < maxDurationMs) {
+    if (signal?.aborted) return false;
     attempt += 1;
     onAttempt?.(attempt);
 
     const available = await checkFn();
+    if (signal?.aborted) return false;
     if (available) {
       return true;
     }
@@ -31,6 +35,7 @@ export async function pollNavHistory({
     await new Promise((resolve) => setTimeout(resolve, intervalMs));
   }
 
+  if (signal?.aborted) return false;
   throw new Error("Historical data fetch timed out. Please try again later.");
 }
 

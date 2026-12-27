@@ -1,11 +1,19 @@
 """Pydantic schemas for Document RAG endpoints."""
 
 from datetime import date, datetime
+from math import hypot
+from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, FiniteFloat, field_validator
 
-from app.core.constants import RETRIEVAL_RESULT_LIMIT_MAX
+from app.core.constants import (
+    BROWSER_EMBEDDING_BATCH_SIZE,
+    BROWSER_EMBEDDING_DIMENSIONS,
+    BROWSER_EMBEDDING_MODEL,
+    BROWSER_EMBEDDING_PASSAGE_LIMIT,
+    RETRIEVAL_RESULT_LIMIT_MAX,
+)
 from app.services.search_query import DOC_QUERY_MAX_CHARS
 
 
@@ -34,6 +42,7 @@ class DocumentSummaryResponse(BaseModel):
     chunk_count: int
     embedding_status: str
     embedding_model: str | None = None
+    browser_chunks_embedded: int = 0
     created_at: datetime
 
 
@@ -63,12 +72,69 @@ class DocumentChunkListResponse(BaseModel):
     has_more: bool
 
 
+def _normalized_vector(vector: list[float]) -> list[float]:
+    if not 0.99 <= hypot(*vector) <= 1.01:
+        raise ValueError("Embedding must be a normalized vector")
+    return vector
+
+
+BrowserVector = Annotated[
+    list[FiniteFloat],
+    Field(min_length=BROWSER_EMBEDDING_DIMENSIONS, max_length=BROWSER_EMBEDDING_DIMENSIONS),
+    AfterValidator(_normalized_vector),
+]
+
+
+class BrowserModelRequest(BaseModel):
+    model: str = Field(max_length=80)
+
+    @field_validator("model")
+    @classmethod
+    def validate_model(cls, model: str) -> str:
+        if model != BROWSER_EMBEDDING_MODEL:
+            raise ValueError("Browser embedding model does not match the supported version")
+        return model
+
+
+class BrowserQueryEmbedding(BrowserModelRequest):
+    vector: BrowserVector
+
+
+class BrowserEmbeddingItem(BaseModel):
+    chunk_id: UUID
+    vector: BrowserVector
+    passages: list[BrowserVector] = Field(
+        default_factory=list, max_length=BROWSER_EMBEDDING_PASSAGE_LIMIT
+    )
+
+
+class BrowserEmbeddingsBatch(BrowserModelRequest):
+    items: list[BrowserEmbeddingItem] = Field(min_length=1, max_length=BROWSER_EMBEDDING_BATCH_SIZE)
+
+
+class BrowserIndexChunk(BaseModel):
+    id: UUID
+    chunk_type: str
+    section: str | None = None
+    text: str
+
+
+class BrowserIndexBatch(BaseModel):
+    items: list[BrowserIndexChunk]
+
+
+class BrowserIndexProgress(BaseModel):
+    chunks_embedded: int
+
+
 class DocumentSearchRequest(BaseModel):
     """Search query payload for POST /documents/search."""
 
     query: str = Field(..., min_length=1, max_length=DOC_QUERY_MAX_CHARS)
     scheme_code: int | None = None
     document_id: UUID | None = None
+    doc_type: Literal["factsheet", "scheme_document", "other"] | None = None
+    browser_embedding: BrowserQueryEmbedding | None = None
     limit: int = Field(default=4, ge=1, le=RETRIEVAL_RESULT_LIMIT_MAX)
 
 
@@ -123,6 +189,11 @@ class DocumentLimitsResponse(BaseModel):
     uploads_per_hour: int
 
 
+class BrowserEmbeddingStatus(BaseModel):
+    model: str
+    chunks_embedded: int
+
+
 class DocumentStatusResponse(BaseModel):
     """Global embedding config and per-user document/chunk readiness summary."""
 
@@ -132,4 +203,5 @@ class DocumentStatusResponse(BaseModel):
     documents_ready: int
     chunks_total: int
     chunks_embedded: int
+    browser_embedding: BrowserEmbeddingStatus
     limits: DocumentLimitsResponse
