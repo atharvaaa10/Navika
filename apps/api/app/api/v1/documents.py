@@ -30,6 +30,7 @@ from app.schemas.documents import (
     DocumentChunkListResponse,
     DocumentChunkResponse,
     DocumentFundSummary,
+    DocumentFundUpdate,
     DocumentLimitsResponse,
     DocumentListResponse,
     DocumentSearchFlagsResponse,
@@ -287,6 +288,24 @@ async def get_document(
     doc = await DocumentService.get_document(session, document_id, current_user.id)
     counts = await DocumentRepository.browser_embedding_counts(session, current_user.id, [doc.id])
     return SuccessEnvelope(data=_serialize_document(doc, counts.get(doc.id, 0)))
+
+
+@router.patch("/{document_id}/fund", response_model=SuccessEnvelope[DocumentSummaryResponse])
+async def link_factsheet_fund(
+    document_id: UUID,
+    payload: DocumentFundUpdate,
+    current_user: CurrentUser,
+    response: Response,
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> SuccessEnvelope[DocumentSummaryResponse]:
+    response.headers["Cache-Control"] = "no-store"
+    doc = await DocumentService.link_factsheet_fund(
+        session, document_id, current_user.id, payload.scheme_code
+    )
+    counts = await DocumentRepository.browser_embedding_counts(session, current_user.id, [doc.id])
+    result = _serialize_document(doc, counts.get(doc.id, 0))
+    await session.commit()
+    return SuccessEnvelope(data=result)
 
 
 @router.delete(

@@ -15,6 +15,7 @@ import { NavikaArtwork } from "@/components/navika-artwork";
 import { UploadCard } from "@/components/documents/upload-card";
 import { DocumentsTable } from "@/components/documents/documents-table";
 import { ChunksDialog } from "@/components/documents/chunks-dialog";
+import { LinkFactsheetDialog } from "@/components/documents/link-factsheet-dialog";
 import { DocumentSearch } from "@/components/documents/document-search";
 import { useBrowserDocumentIndex } from "@/hooks/use-browser-document-index";
 import { BROWSER_DOCUMENT_MODEL } from "@/lib/browser-document-embeddings";
@@ -44,11 +45,13 @@ export default function DocumentsPage() {
   const [documents, setDocuments] = useState<DocumentSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [uploadSchemeCode, setUploadSchemeCode] = useState<number>();
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [pageError, setPageError] = useState<string | null>(null);
   const [pollTimedOut, setPollTimedOut] = useState(false);
   const [inspectDoc, setInspectDoc] = useState<DocumentSummary | null>(null);
+  const [linkDoc, setLinkDoc] = useState<DocumentSummary | null>(null);
   const [retryingId, setRetryingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
@@ -72,6 +75,11 @@ export default function DocumentsPage() {
       const qs = new URLSearchParams(window.location.search);
       const h = qs.get("highlight");
       if (h) setHighlightedId(h);
+      const code = Number(qs.get("uploadFor"));
+      if (Number.isSafeInteger(code) && code > 0) {
+        setUploadSchemeCode(code);
+        setUploadOpen(true);
+      }
     }
   }, []);
 
@@ -133,6 +141,7 @@ export default function DocumentsPage() {
       const created = await documentsApi.uploadDocument(payload);
       setDocuments((prev) => [created, ...prev]);
       setUploadOpen(false);
+      setUploadSchemeCode(undefined);
       void refreshAll();
     } catch (err) {
       const msg = mapDocumentErrorMessage(err);
@@ -239,6 +248,7 @@ export default function DocumentsPage() {
                 Choose a PDF of up to 10 MB and 60 pages.
               </DialogDescription>
               <UploadCard
+                initialSchemeCode={uploadSchemeCode}
                 uploading={uploading}
                 error={uploadError}
                 onClearError={() => setUploadError(null)}
@@ -323,6 +333,7 @@ export default function DocumentsPage() {
                 deletingId={deletingId}
                 highlightedId={highlightedId}
                 onInspectChunks={(doc) => setInspectDoc(doc)}
+                onLinkFund={setLinkDoc}
                 onRetryEmbeddings={handleRetryEmbeddings}
                 onDeleteDocument={handleDeleteDocument}
               />
@@ -338,6 +349,15 @@ export default function DocumentsPage() {
         open={inspectDoc !== null}
         onOpenChange={(open) => !open && setInspectDoc(null)}
       />
+      {linkDoc && <LinkFactsheetDialog
+        key={linkDoc.id}
+        document={linkDoc}
+        onClose={() => setLinkDoc(null)}
+        onSaved={(updated) => {
+          setDocuments((previous) => previous.map((item) => item.id === updated.id ? updated : item));
+          setLinkDoc(null);
+        }}
+      />}
     </div>
   );
 }

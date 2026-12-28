@@ -47,7 +47,22 @@ describe("ImportDialog & ImportHistory UI Component Tests", () => {
       screen.getByText(/Upload an Excel \(\.xlsx\) file to preview, resolve duplicate transactions/i)
     ).toBeDefined();
     expect(screen.getByText("Download Template (.xlsx)")).toBeDefined();
-    expect(screen.getByText(/Click to select or drag and drop your file here/i)).toBeDefined();
+    expect(screen.queryByRole("table", { name: "Sample Transactions worksheet" })).not.toBeInTheDocument();
+    expect(screen.getByText(/Click to select or drag and drop your file here/i)).toBeVisible();
+
+    const workbook = new File(["sample"], "transactions.xlsx");
+    fireEvent.change(document.getElementById("file-input")!, { target: { files: [workbook] } });
+    fireEvent.click(screen.getByRole("button", { name: "View Excel guide" }));
+    expect(screen.getByRole("table", { name: "Sample Transactions worksheet" })).toBeVisible();
+    expect(screen.getByRole("columnheader", { name: "scheme_code" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Download filled sample (.xlsx)" })).toHaveAttribute(
+      "href", "/imports/navika-import-sample.xlsx",
+    );
+    expect(screen.getByText("Column guide and common mistakes")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Analyze & Preview" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Back to upload" }));
+    expect(screen.getByText("transactions.xlsx")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Analyze & Preview" })).toBeEnabled();
   });
 
   it("calls downloadTemplateBlob when download template button is clicked", async () => {
@@ -97,7 +112,15 @@ describe("ImportDialog & ImportHistory UI Component Tests", () => {
       {
         row_number: 2,
         status: "ok",
-        fund_name_in_file: "Parag Parikh Flexi Cap Fund",
+        fund_name_in_file: "Parag Parikh ELSS",
+        fund: {
+          scheme_code: 122639,
+          name: "Parag Parikh Flexi Cap Fund",
+          amc: "PPFAS",
+          plan_type: "direct",
+          option_type: "growth",
+          is_active: true,
+        },
         txn_type: "buy",
         txn_date: "2025-01-15",
         units: "100.000",
@@ -186,6 +209,8 @@ describe("ImportDialog & ImportHistory UI Component Tests", () => {
     expect(screen.getByText("Errors")).toBeDefined();
     expect(screen.getByText("Duplicates")).toBeDefined();
     expect(screen.getByText("Will Import")).toBeDefined();
+    expect(screen.getByText("Parag Parikh ELSS")).toBeVisible();
+    expect(screen.getByText(/Verify the matched scheme/)).toBeVisible();
 
     // Check commit button is disabled because errors exist and skipInvalid is false
     const commitBtn = screen.getByRole("button", { name: /Import 1 Transaction/i }) as HTMLButtonElement;

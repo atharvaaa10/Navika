@@ -19,6 +19,8 @@ from app.schemas.goals import (
     GoalInputsSchema,
     GoalProjectionSchema,
     GoalResponse,
+    GoalScenarioRequest,
+    GoalScenarioResponse,
     LinkedPortfolioSchema,
     LinkedSipSchema,
     PatchGoalRequest,
@@ -185,6 +187,24 @@ async def get_goal(
     service = GoalService(session, clock=lambda: clock)
     goal_data = await service.get_goal(goal_id, current_user.id)
     return SuccessEnvelope(data=_serialize_goal_response(goal_data))
+
+
+@router.post("/goals/{goal_id}/scenarios", summary="Compare what-if scenarios for a saved goal")
+async def compare_goal_scenarios(
+    goal_id: UUID,
+    assumptions: GoalScenarioRequest,
+    response: Response,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+    redis_client: redis_async.Redis = Depends(get_redis_client),
+    clock: dt.datetime = Depends(get_clock),
+) -> SuccessEnvelope[GoalScenarioResponse]:
+    await _enforce_analytics_rate_limit(redis_client, current_user.id, clock)
+    response.headers["Cache-Control"] = "no-store"
+    service = GoalService(session, clock=lambda: clock)
+    return SuccessEnvelope(
+        data=await service.compare_scenarios(goal_id, current_user.id, assumptions)
+    )
 
 
 @router.patch(

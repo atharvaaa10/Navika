@@ -53,6 +53,10 @@ class DocumentListResponse(BaseModel):
     has_more: bool
 
 
+class DocumentFundUpdate(BaseModel):
+    scheme_code: int = Field(gt=0, le=2_147_483_647)
+
+
 class DocumentChunkResponse(BaseModel):
     """Inspectable chunk row returned by GET /documents/{id}/chunks."""
 

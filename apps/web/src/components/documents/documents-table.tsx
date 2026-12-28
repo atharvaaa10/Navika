@@ -40,6 +40,7 @@ interface DocumentsTableProps {
   deletingId: string | null;
   highlightedId?: string | null;
   onInspectChunks: (doc: DocumentSummary) => void;
+  onLinkFund?: (doc: DocumentSummary) => void;
   onRetryEmbeddings: (documentId: string) => Promise<void>;
   onDeleteDocument: (documentId: string) => Promise<void>;
 }
@@ -141,6 +142,7 @@ export function DocumentsTable({
   deletingId,
   highlightedId,
   onInspectChunks,
+  onLinkFund,
   onRetryEmbeddings,
   onDeleteDocument,
 }: DocumentsTableProps) {
@@ -212,6 +214,11 @@ export function DocumentsTable({
                     ) : (
                       <span className="text-muted-foreground">Unlinked</span>
                     )}
+                      {doc.doc_type === "factsheet" && onLinkFund && (
+                        <Button type="button" variant="link" size="sm" className="h-auto px-0 py-1" onClick={() => onLinkFund(doc)}>
+                          {doc.fund ? "Change fund" : "Link fund"}
+                        </Button>
+                      )}
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-xs">
                     {doc.as_of_date ? formatDate(doc.as_of_date) : "—"}

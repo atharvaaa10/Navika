@@ -73,6 +73,7 @@ export function ImportHistory({ portfolioId }: ImportHistoryProps): React.JSX.El
       queryClient.invalidateQueries({ queryKey: ["portfolio", portfolioId] });
       queryClient.invalidateQueries({ queryKey: ["holdings", portfolioId] });
       queryClient.invalidateQueries({ queryKey: ["transactions", portfolioId] });
+      queryClient.invalidateQueries({ queryKey: ["fund-overlap", portfolioId] });
       queryClient.invalidateQueries({ queryKey: ["import-history", portfolioId] });
     },
     onError: (err: any) => {

@@ -7,6 +7,7 @@ import { NavikaArtwork } from "@/components/navika-artwork";
 import { AuthGate } from "@/components/auth/auth-gate";
 import { GoalCard } from "@/components/goals/goal-card";
 import { GoalProbabilityPanel } from "@/components/goals/goal-probability-panel";
+import { GoalScenariosPanel } from "@/components/goals/goal-scenarios-panel";
 import { useWorkspaceAction } from "@/hooks/use-workspace-action";
 import { formatDate, formatInr, formatPercent } from "@/lib/format";
 import { GoalDialog } from "@/components/goals/goal-dialog";
@@ -23,6 +24,7 @@ function GoalsContent() {
   const [selectedGoalId, setSelectedGoalId] = React.useState<string | null>(
     null,
   );
+  const [analysis, setAnalysis] = React.useState<"scenarios" | "probability">("scenarios");
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [editingGoal, setEditingGoal] = React.useState<GoalResponse | null>(
     null,
@@ -158,7 +160,9 @@ function GoalsContent() {
                 onEdit={handleEdit}
                 onDelete={handleDelete}
                 selected={selected?.id === goal.id}
-                onSelect={() => setSelectedGoalId(goal.id ?? null)}
+                activeAnalysis={analysis}
+                onSelect={() => { setSelectedGoalId(goal.id ?? null); setAnalysis("probability"); }}
+                onCompare={() => { setSelectedGoalId(goal.id ?? null); setAnalysis("scenarios"); }}
               />
             ))}
           </div>
@@ -170,7 +174,7 @@ function GoalsContent() {
               <div className="flex flex-wrap items-start justify-between gap-3 border-b pb-4">
                 <div>
                   <p className="text-xs font-medium text-primary">
-                    Projection &amp; probability
+                    Goal analysis
                   </p>
                   <h2 className="mt-1 text-xl font-semibold">
                     {selected.name}
@@ -181,7 +185,7 @@ function GoalsContent() {
                 </div>
                 <div>
                   <p className="text-xs text-muted-foreground">
-                    Projected at{" "}
+                    Saved projection at{" "}
                     {formatPercent(
                       selected.projection.assumed_annual_return_pct,
                     )}
@@ -191,7 +195,24 @@ function GoalsContent() {
                   </p>
                 </div>
               </div>
-              <GoalProbabilityPanel key={selected.id} goalId={selected.id} />
+              <div role="group" aria-label="Goal analysis views" className="flex gap-2">
+                <Button type="button" size="sm" aria-pressed={analysis === "scenarios"} variant={analysis === "scenarios" ? "default" : "outline"} onClick={() => setAnalysis("scenarios")}>
+                  Scenarios
+                </Button>
+                <Button type="button" size="sm" aria-pressed={analysis === "probability"} variant={analysis === "probability" ? "default" : "outline"} onClick={() => setAnalysis("probability")}>
+                  Probability
+                </Button>
+              </div>
+              <div hidden={analysis !== "scenarios"}>
+                <GoalScenariosPanel
+                  key={[selected.id, selected.as_of, selected.target_date, selected.target_amount, selected.inputs.current_value, selected.inputs.monthly_sip].join(":")}
+                  goal={selected}
+                  goalId={selected.id}
+                />
+              </div>
+              <div hidden={analysis !== "probability"}>
+                <GoalProbabilityPanel key={selected.id} goalId={selected.id} />
+              </div>
             </section>
           )}
         </div>

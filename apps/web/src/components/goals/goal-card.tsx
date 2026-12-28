@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { AlertTriangle, Calendar, CheckCircle2, Clock, Edit2, Layers, Repeat, Sparkles, Trash2 } from "lucide-react";
+import { AlertTriangle, Calendar, ChartNoAxesCombined, CheckCircle2, Clock, Edit2, Layers, Repeat, Sparkles, Trash2 } from "lucide-react";
 
 import { GoalProbabilityPanel } from "@/components/goals/goal-probability-panel";
 import { Badge } from "@/components/ui/badge";
@@ -16,10 +16,12 @@ interface GoalCardProps {
   onEdit: (goal: GoalResponse) => void;
   onDelete: (goalId: string) => void;
   selected?: boolean;
+  activeAnalysis?: "scenarios" | "probability";
   onSelect?: () => void;
+  onCompare?: () => void;
 }
 
-export function GoalCard({ goal, onEdit, onDelete, selected, onSelect }: GoalCardProps) {
+export function GoalCard({ goal, onEdit, onDelete, selected, activeAnalysis, onSelect, onCompare }: GoalCardProps) {
   const [showProbability, setShowProbability] = React.useState(false);
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -163,7 +165,16 @@ export function GoalCard({ goal, onEdit, onDelete, selected, onSelect }: GoalCar
 
       <CardFooter className="flex flex-wrap justify-between gap-2 border-t px-4 pb-3 pt-3 sm:px-5">
         {onSelect ? (
-          <a href="#goal-projection" onClick={onSelect} aria-current={selected ? "true" : undefined} className="inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-primary hover:bg-accent"><Sparkles className="size-3.5" /> Probability</a>
+          <div className="flex flex-wrap gap-1">
+            {onCompare && (
+              <a href="#goal-projection" onClick={onCompare} aria-current={selected && activeAnalysis === "scenarios" ? "true" : undefined} className="inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-primary hover:bg-accent">
+                <ChartNoAxesCombined aria-hidden="true" className="size-3.5" /> Scenarios
+              </a>
+            )}
+            <a href="#goal-projection" onClick={onSelect} aria-current={selected && activeAnalysis === "probability" ? "true" : undefined} className="inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-primary hover:bg-accent">
+              <Sparkles aria-hidden="true" className="size-3.5" /> Probability
+            </a>
+          </div>
         ) : goal.id ? (
           <Button
             type="button"

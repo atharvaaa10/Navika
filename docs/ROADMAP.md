@@ -102,7 +102,7 @@ Key flows:
 | 7 | AI: tool-calling assistant | Done |
 | 8 | AI: RAG over factsheets with citations | Done |
 | 9 | AI: evaluation harness | Done |
-| 10 | SIP health, benchmark comparison, cost drag, Monte Carlo goals | Done (fund overlap excluded by decision) |
+| 10 | SIP health, benchmark comparison, cost drag, Monte Carlo goals | Done |
 | 11 | Alerts | Done |
 | 12 | CAS PDF import | Planned |
 | 13 | Capital gains and tax | Planned (riskiest, may be cut) |
@@ -128,7 +128,7 @@ Update this table at the end of every phase.
 
 **Phase 9: Evaluation.** A 30 to 50 question set with metrics for retrieval hit rate, faithfulness, numeric accuracy and tool-call accuracy, runnable in CI, with results recorded per change.
 
-**Phase 10: Analytics.** SIP health (missed or paused detection, step-up, "what if I stopped for 6 months"), benchmark comparison on the same cash flows, fund overlap and expense-ratio cost drag, Monte Carlo goal probability.
+**Phase 10: Analytics.** SIP health, benchmark comparison on the same cash flows, expense-ratio cost drag, and Monte Carlo goal probability. Factsheet-based fund overlap shipped in the Navika follow-up releases.
 
 **Phase 11: Alerts.** *(Built)* Drift above a threshold, missed SIP, goal off track, delivered by email or webhook through Celery with de-duplication. See [docs/alerts.md](alerts.md).
 
@@ -167,7 +167,7 @@ Update this table at the end of every phase.
 
 ## 13. Known gaps and debt
 
-- Phases 12 (CAS PDF import) and 13 (capital gains and tax), plus fund overlap in Phase 10, are skipped by project decision.
+- Phases 12 (CAS PDF import) and 13 (capital gains and tax) are deferred.
 - Live cloud deployment (AWS/Terraform), S3 offsite backups, remote paid LLM endpoints, and live external SMTP servers were not executed against external accounts locally (fake/test doubles and local Caddy prod-test stack verified instead).
 - SIP concurrency protection relies on defense-in-depth locking (`SipRepository.get_installment_for_update`, `PortfolioRepository.get_for_update`, and DB unique index `uq_transactions_sip_installment_id`).
 - `npm --prefix apps/web audit --omit=dev` reports 3 advisories (`postcss` / `zod`) whose fixes require breaking major upgrades (`next@16.5.0`, `zod@4.6.7`); backend `pip-audit` reports `0` known vulnerabilities.

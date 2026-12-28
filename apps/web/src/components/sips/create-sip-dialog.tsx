@@ -202,6 +202,7 @@ export function CreateSipDialog({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["sips", portfolioId] });
       queryClient.invalidateQueries({ queryKey: ["portfolio", portfolioId] });
+      queryClient.invalidateQueries({ queryKey: ["fund-overlap", portfolioId] });
       onOpenChange(false);
       onSuccess?.();
     },

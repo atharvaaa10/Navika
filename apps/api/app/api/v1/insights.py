@@ -17,6 +17,7 @@ from app.core.constants import (
 )
 from app.models.user import User
 from app.schemas.envelope import SuccessEnvelope
+from app.schemas.fund_overlap import FundOverlapResponse
 from app.schemas.insights import (
     BenchmarkComparisonResponse,
     DeleteFundCostResponse,
@@ -29,9 +30,26 @@ from app.schemas.insights import (
     SipHealthResponse,
     UpsertFundCostRequest,
 )
+from app.services.fund_overlap_service import get_fund_overlap
 from app.services.insights_service import InsightsService
 
 router = APIRouter(tags=["insights"])
+
+
+@router.get("/portfolios/{portfolio_id}/fund-overlap", summary="Compare disclosed fund holdings")
+async def get_portfolio_fund_overlap(
+    portfolio_id: UUID,
+    response: Response,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+    redis_client: redis_async.Redis = Depends(get_redis_client),
+    clock: dt.datetime = Depends(get_clock),
+) -> SuccessEnvelope[FundOverlapResponse]:
+    await _enforce_analytics_rate_limit(redis_client, current_user.id, clock)
+    response.headers["Cache-Control"] = "no-store"
+    return SuccessEnvelope(
+        data=await get_fund_overlap(session, portfolio_id, current_user.id, clock)
+    )
 
 
 @router.get(

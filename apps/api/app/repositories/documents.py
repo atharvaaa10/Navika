@@ -1,10 +1,10 @@
 """Database repository for user documents, chunks, staging uploads, and retrieval queries."""
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import defer, selectinload
 
@@ -164,6 +164,53 @@ class DocumentRepository:
         stmt = delete(Document).where(Document.id == document_id, Document.user_id == user_id)
         res = await session.execute(stmt)
         return int(getattr(res, "rowcount", 0) or 0) > 0
+
+    @staticmethod
+    async def list_factsheet_tables(
+        session: AsyncSession, user_id: uuid.UUID, scheme_codes: list[int]
+    ) -> list[tuple[int, uuid.UUID, str, date | None, str, int | None, str | None]]:
+        """Read own factsheets and their table chunks, newest dated source first."""
+        if not scheme_codes:
+            return []
+        stmt = (
+            select(
+                Fund.scheme_code,
+                Document.id,
+                Document.title,
+                Document.as_of_date,
+                Document.status,
+                DocumentChunk.page_number,
+                DocumentChunk.content,
+            )
+            .join(Fund, Document.fund_id == Fund.id)
+            .outerjoin(
+                DocumentChunk,
+                and_(
+                    DocumentChunk.document_id == Document.id,
+                    DocumentChunk.user_id == user_id,
+                    DocumentChunk.chunk_type == "table",
+                    Document.status == "ready",
+                ),
+            )
+            .where(
+                Document.user_id == user_id,
+                Document.doc_type == "factsheet",
+                Fund.scheme_code.in_(scheme_codes),
+            )
+            .order_by(
+                Fund.scheme_code,
+                Document.as_of_date.desc().nulls_last(),
+                Document.created_at.desc(),
+                Document.id,
+                DocumentChunk.chunk_index,
+            )
+        )
+        return [
+            (code, document_id, title, as_of, status, page, content)
+            for code, document_id, title, as_of, status, page, content in await session.execute(
+                stmt
+            )
+        ]
 
     @staticmethod
     async def get_upload_bytes(session: AsyncSession, document_id: uuid.UUID) -> bytes | None:

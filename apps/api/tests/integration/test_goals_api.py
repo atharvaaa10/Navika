@@ -97,6 +97,58 @@ async def _create_sip(
 
 
 @pytest.mark.asyncio
+async def test_goal_scenarios_compare_without_saving_and_require_ownership(
+    client: AsyncClient,
+) -> None:
+    owner = await _get_auth_headers(client, "goal_scenarios@example.com")
+    other = await _get_auth_headers(client, "goal_scenarios_other@example.com")
+    saved = await client.post(
+        "/api/v1/goals",
+        headers=owner,
+        json={
+            "name": "Scenario goal",
+            "target_amount": "500000",
+            "target_date": (date.today() + timedelta(days=730)).isoformat(),
+            "manual_current_value": "100000",
+            "manual_monthly_sip": "5000",
+        },
+    )
+    assert saved.status_code == 201, saved.text
+    goal = saved.json()["data"]
+    endpoint = f"/api/v1/goals/{goal['id']}"
+    persisted = (await client.get(endpoint, headers=owner)).json()["data"]
+    comparison = endpoint + "/scenarios"
+    payload = {
+        "annual_sip_step_up_pct": "10",
+        "lump_sum": "20000",
+        "alternate_target_date": (date.today() + timedelta(days=1095)).isoformat(),
+    }
+    response = await client.post(comparison, headers=owner, json=payload)
+    assert response.status_code == 200, response.text
+    assert response.headers["Cache-Control"] == "no-store"
+    data = response.json()["data"]
+    cases = {case["kind"]: case for case in data["cases"]}
+    assert set(cases) == {"current", "annual_step_up", "lump_sum", "alternate_date"}
+    assert cases["current"]["projected_value"] == goal["projection"]["projected_value"]
+    assert Decimal(cases["annual_step_up"]["new_contributions"]) > Decimal(
+        cases["current"]["new_contributions"]
+    )
+    assert Decimal(cases["lump_sum"]["new_contributions"]) - Decimal(
+        cases["current"]["new_contributions"]
+    ) == Decimal(20000)
+    assert cases["alternate_date"]["months"] > cases["current"]["months"]
+
+    invalid = await client.post(
+        comparison, headers=owner, json={"alternate_target_date": goal["target_date"]}
+    )
+    assert invalid.status_code == 422
+    assert (await client.post(comparison, headers=other, json=payload)).status_code == 404
+    unchanged = (await client.get(endpoint, headers=owner)).json()["data"]
+    assert unchanged["target_date"] == persisted["target_date"]
+    assert unchanged["inputs"] == persisted["inputs"]
+
+
+@pytest.mark.asyncio
 async def test_goal_crud_and_preview(client: AsyncClient, test_session: AsyncSession) -> None:
     """Full lifecycle: preview -> create -> list -> get -> update -> delete."""
     headers = await _get_auth_headers(client, "goal_crud@example.com")

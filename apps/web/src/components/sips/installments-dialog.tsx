@@ -75,6 +75,7 @@ export function InstallmentsDialog({
       queryClient.invalidateQueries({ queryKey: ["sip_installments", portfolioId, sip?.id] });
       queryClient.invalidateQueries({ queryKey: ["sips", portfolioId] });
       queryClient.invalidateQueries({ queryKey: ["holdings", portfolioId] });
+      queryClient.invalidateQueries({ queryKey: ["fund-overlap", portfolioId] });
       queryClient.invalidateQueries({ queryKey: ["transactions", portfolioId] });
     },
     onError: (err: any) => {

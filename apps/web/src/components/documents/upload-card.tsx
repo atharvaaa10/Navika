@@ -30,6 +30,7 @@ import { UploadDocumentPayload } from "@/lib/documents-api";
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
 interface UploadCardProps {
+  initialSchemeCode?: number;
   uploading: boolean;
   error: string | null;
   onClearError: () => void;
@@ -37,6 +38,7 @@ interface UploadCardProps {
 }
 
 export function UploadCard({
+  initialSchemeCode,
   uploading,
   error,
   onClearError,
@@ -49,7 +51,7 @@ export function UploadCard({
     "factsheet"
   );
   const [asOfDate, setAsOfDate] = useState("");
-  const [fundQuery, setFundQuery] = useState("");
+  const [fundQuery, setFundQuery] = useState(initialSchemeCode?.toString() ?? "");
   const [fundResults, setFundResults] = useState<FundSearchItem[]>([]);
   const [selectedFund, setSelectedFund] = useState<FundSearchItem | null>(null);
   const [searchingFunds, setSearchingFunds] = useState(false);
@@ -128,6 +130,10 @@ export function UploadCard({
     onClearError();
     if (!file) {
       setClientError("Please select a PDF file to upload.");
+      return;
+    }
+    if (initialSchemeCode && !selectedFund) {
+      setClientError("Select the matching fund for this factsheet.");
       return;
     }
     try {

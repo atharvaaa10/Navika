@@ -27,6 +27,14 @@ This status audit records what is actually implemented in the repository (`main`
 
 ---
 
+### Navika planning and analysis releases
+
+| Release | Shipped | Verification |
+| --- | --- | --- |
+| 1. Excel upload guide | Direct upload, a separate column guide with a populated workbook, and scheme and column feedback in preview | `imports-ui.test.tsx`, workbook parser and catalog verification |
+| 2. Fund overlap | `GET /api/v1/portfolios/{id}/fund-overlap`, shared security and sector exposure, and `PATCH /api/v1/documents/{id}/fund` to link an existing factsheet | `test_fund_overlap.py`, `test_insights_api.py`, `insights-ui.test.tsx` |
+| 3. Goal scenario comparison | `POST /api/v1/goals/{id}/scenarios` and editable scenarios on `/goals` for SIP increases, lump sums, and alternate dates | `test_goal_projection.py`, `test_goals_api.py`, `goals-ui.test.tsx` |
+
 ## 2. Frontend Routes, Backend Routers & Worker Tasks
 
 - **Frontend Pages (`12` routes under `apps/web/src/app`)**:
@@ -36,7 +44,7 @@ This status audit records what is actually implemented in the repository (`main`
   `health`, `auth`, `users`, `funds`, `nav`, `portfolios`, `sips`, `imports`, `valuation`, `rebalance`, `risk`, `goals`, `assistant`, `documents`, `insights`, `alerts`
 - **Celery Tasks (`12` tasks in `apps/api/app/workers/tasks.py`)**:
   `ping`, `purge_expired_refresh_tokens`, `sync_amfi_nav`, `backfill_nav_history`, `execute_due_sip_installments`, `execute_pending_for_fund`, `purge_expired_import_previews`, `process_document`, `embed_document`, `purge_stale_document_uploads`, `evaluate_alerts`, `deliver_notification_delivery`
-- **Alembic Migrations (`12` revisions)**: `0001_initial_extensions` through `0012_alerts_tables`.
+- **Alembic Migrations (`14` revisions)**: `0001_initial_extensions` through `0014_browser_document_passages`.
 
 ---
 
@@ -44,7 +52,7 @@ This status audit records what is actually implemented in the repository (`main`
 
 1. **Phase 12 (CAS PDF Import)**: Explicitly skipped by project decision; not implemented.
 2. **Phase 13 (Capital Gains & Tax Reporting)**: Explicitly skipped by project decision; not implemented.
-3. **Fund Overlap Analysis**: Explicitly left out of Phase 10 by decision; not implemented.
+3. **Fund overlap coverage**: Results cover securities and sectors disclosed in readable user-linked factsheets. Partial, missing, and unreadable disclosures reduce coverage.
 4. **Live Cloud / Third-Party Runtime Verification**: Live cloud deployment, AWS/S3 offsite backup uploads, paid/remote LLM endpoints, and live external SMTP servers were not executed against external accounts in local verification (`LLM_PROVIDER=fake`, `EMBEDDING_PROVIDER=fake`, `FakeEmailSender`, and local HTTP test transport were used; `openai_compat` and SMTP delivery code paths are unit/integration tested locally).
 5. **SIP Executor Defense-in-Depth Concurrency Locks**: `SipExecutor._execute_single_installment` acquires `SipRepository.get_installment_for_update` AND `PortfolioRepository.get_for_update`, `TransactionService.add_transaction` locks the portfolio row, and DB constraint `uq_transactions_sip_installment_id` prevents duplicate execution even if one application lock were bypassed.
 6. **Advisory Frontend Dependency Audit (`npm --prefix apps/web audit --omit=dev`)**: 3 known advisories (`1 moderate`, `2 high`) tied to transitive `postcss` / `zod` upgrades requiring breaking major bumps (`next@16.5.0`, `zod@4.6.7`). Backend `pip-audit` has `0` known vulnerabilities.

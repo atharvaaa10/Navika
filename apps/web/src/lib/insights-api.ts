@@ -9,6 +9,7 @@ import {
   BenchmarkComparisonResponseSchema,
   DeleteFundCostResponse,
   DeleteFundCostResponseSchema,
+  FundOverlapResponseSchema,
   FundCostItem,
   FundCostItemSchema,
   FundCostListResponse,
@@ -26,6 +27,11 @@ export interface SipHealthParams {
   stop_after_months?: number;
   horizon_months?: number;
   annual_return_pct?: string;
+}
+
+export async function getPortfolioFundOverlap(portfolioId: string) {
+  const raw = await apiClient<unknown>(`/api/v1/portfolios/${encodeURIComponent(portfolioId)}/fund-overlap`);
+  return validateContract(FundOverlapResponseSchema, raw, "GET /portfolios/{id}/fund-overlap");
 }
 
 export interface CostDragParams {

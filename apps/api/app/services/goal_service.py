@@ -31,7 +31,14 @@ from app.models.portfolio import Portfolio
 from app.models.sip import Sip
 from app.repositories.goals import GoalRepository
 from app.repositories.portfolios import PortfolioRepository
+from app.schemas.goals import (
+    GoalScenarioCase,
+    GoalScenarioKind,
+    GoalScenarioRequest,
+    GoalScenarioResponse,
+)
 from app.services.goal_projection import derive_goal_status, months_remaining, project
+from app.services.goal_scenarios import project_scenario
 from app.services.sip_schedule import compute_k, derive_status, first_due_date, planned_amount
 from app.services.valuation_service import ValuationService
 
@@ -53,6 +60,19 @@ class GoalService:
     def _today_ist(self) -> date:
         return self.clock().astimezone(KOLKATA_TZ).date()
 
+    def _validate_target_date(self, target_date: date) -> None:
+        today = self._today_ist()
+        if target_date <= today:
+            raise GoalInvalidDateError("Target date must be in the future")
+        try:
+            max_future_date = date(today.year + GOAL_MAX_YEARS, today.month, today.day)
+        except ValueError:
+            max_future_date = date(today.year + GOAL_MAX_YEARS, today.month, 28)
+        if target_date > max_future_date:
+            raise GoalInvalidDateError(
+                f"Target date cannot exceed {GOAL_MAX_YEARS} years into the future"
+            )
+
     def _validate_goal_inputs(
         self,
         name: str,
@@ -63,7 +83,6 @@ class GoalService:
         portfolio_ids: list[UUID] | None,
         sip_ids: list[UUID] | None,
     ) -> None:
-        today = self._today_ist()
         clean_name = name.strip()
         if not (1 <= len(clean_name) <= 100):
             raise ValidationError("Goal name must be between 1 and 100 characters")
@@ -79,20 +98,7 @@ class GoalService:
         if manual_monthly_sip < Decimal("0.00"):
             raise ValidationError("Manual monthly SIP cannot be negative")
 
-        if target_date <= today:
-            raise GoalInvalidDateError("Target date must be in the future")
-
-        # Must be at most 60 years ahead
-        try:
-            max_future_date = date(today.year + GOAL_MAX_YEARS, today.month, today.day)
-        except ValueError:
-            # Leap year edge case
-            max_future_date = date(today.year + GOAL_MAX_YEARS, today.month, 28)
-
-        if target_date > max_future_date:
-            raise GoalInvalidDateError(
-                f"Target date cannot exceed {GOAL_MAX_YEARS} years into the future"
-            )
+        self._validate_target_date(target_date)
 
         if portfolio_ids and len(portfolio_ids) > GOAL_MAX_LINKS:
             raise ValidationError(f"A goal can link at most {GOAL_MAX_LINKS} portfolios")
@@ -400,6 +406,72 @@ class GoalService:
             portfolios_map=p_entities,
             sips_map=s_entities,
             shared_portfolio_ids=shared_pids,
+        )
+
+    async def compare_scenarios(
+        self, goal_id: UUID, user_id: UUID, assumptions: GoalScenarioRequest
+    ) -> GoalScenarioResponse:
+        """Compare independent changes against the same authorized goal snapshot."""
+        goal = await self.get_goal(goal_id, user_id)
+        today = self._today_ist()
+        saved_date = date.fromisoformat(goal["target_date"])
+        target_amount = Decimal(goal["target_amount"])
+        balance = Decimal(goal["inputs"]["current_value"])
+        monthly_sip = Decimal(goal["inputs"]["monthly_sip"])
+        zero = Decimal(0)
+
+        cases: list[tuple[GoalScenarioKind, date, Decimal, Decimal]] = [
+            ("current", saved_date, zero, zero),
+        ]
+        if saved_date >= today:
+            if assumptions.annual_sip_step_up_pct:
+                cases.append(
+                    ("annual_step_up", saved_date, assumptions.annual_sip_step_up_pct, zero)
+                )
+            if assumptions.lump_sum:
+                cases.append(("lump_sum", saved_date, zero, assumptions.lump_sum))
+        if assumptions.alternate_target_date is not None:
+            self._validate_target_date(assumptions.alternate_target_date)
+            if assumptions.alternate_target_date == saved_date:
+                raise GoalInvalidDateError("Choose a comparison date different from the saved date")
+            cases.append(("alternate_date", assumptions.alternate_target_date, zero, zero))
+
+        projections = []
+        for kind, target_date, step_up, lump_sum in cases:
+            months = months_remaining(today, target_date)
+            result = project_scenario(
+                current_value=balance,
+                monthly_sip=monthly_sip,
+                target_amount=target_amount,
+                months=months,
+                annual_return_pct=assumptions.annual_return_pct,
+                inflation_pct=assumptions.inflation_pct,
+                step_up_pct=step_up,
+                lump_sum=lump_sum,
+            )
+            projections.append(
+                GoalScenarioCase(
+                    kind=kind,
+                    target_date=target_date,
+                    months=months,
+                    annual_sip_step_up_pct=f"{step_up:.2f}",
+                    lump_sum=f"{lump_sum:.2f}",
+                    projected_value=str(result.projected_value),
+                    target_at_date=str(result.target_at_date),
+                    value_in_todays_rupees=str(result.value_in_todays_rupees),
+                    shortfall=str(result.shortfall),
+                    surplus=str(result.surplus),
+                    new_contributions=str(result.new_contributions),
+                )
+            )
+
+        return GoalScenarioResponse(
+            as_of=today,
+            current_value=f"{balance:.2f}",
+            monthly_sip=f"{monthly_sip:.2f}",
+            annual_return_pct=f"{assumptions.annual_return_pct:.2f}",
+            inflation_pct=f"{assumptions.inflation_pct:.2f}",
+            cases=projections,
         )
 
     async def list_goals(self, user_id: UUID) -> list[dict[str, Any]]:

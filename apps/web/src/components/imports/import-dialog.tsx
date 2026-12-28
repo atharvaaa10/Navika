@@ -5,6 +5,8 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
+  ArrowLeft,
+  BookOpen,
   CheckCircle2,
   Download,
   FileSpreadsheet,
@@ -14,6 +16,7 @@ import {
 } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { ImportGuide } from "@/components/imports/import-guide";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -51,6 +54,10 @@ interface ImportDialogProps {
 type DialogStep = "upload" | "uploading" | "preview" | "committing" | "result";
 type FilterTab = "all" | "will_import" | "duplicate" | "warning" | "error";
 
+function comparableFundName(name: string) {
+  return name.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
 export function ImportDialog({
   portfolioId,
   open,
@@ -63,6 +70,22 @@ export function ImportDialog({
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [clientError, setClientError] = useState<string | null>(null);
   const [isDownloadingTemplate, setIsDownloadingTemplate] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
+  const guideHeading = React.useRef<HTMLHeadingElement>(null);
+  const guideButton = React.useRef<HTMLButtonElement>(null);
+  const returnedFromGuide = React.useRef(false);
+
+  React.useEffect(() => {
+    if (!open) {
+      returnedFromGuide.current = false;
+    } else if (showGuide) {
+      returnedFromGuide.current = true;
+      guideHeading.current?.focus();
+    } else if (returnedFromGuide.current) {
+      returnedFromGuide.current = false;
+      guideButton.current?.focus();
+    }
+  }, [open, showGuide]);
 
   // Preview state
   const [summary, setSummary] = useState<ImportSummary | null>(null);
@@ -78,6 +101,7 @@ export function ImportDialog({
   const handleOpenChange = (isOpen: boolean) => {
     if (!isOpen) {
       setStep("upload");
+      setShowGuide(false);
       setSelectedFile(null);
       setClientError(null);
       setSummary(null);
@@ -188,6 +212,7 @@ export function ImportDialog({
       queryClient.invalidateQueries({ queryKey: ["portfolio", portfolioId] });
       queryClient.invalidateQueries({ queryKey: ["holdings", portfolioId] });
       queryClient.invalidateQueries({ queryKey: ["transactions", portfolioId] });
+      queryClient.invalidateQueries({ queryKey: ["fund-overlap", portfolioId] });
       queryClient.invalidateQueries({ queryKey: ["import-history", portfolioId] });
       onSuccess?.();
     },
@@ -253,19 +278,20 @@ export function ImportDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={handleOpenChange}>
-        <DialogContent className="max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
+        <DialogContent className="max-w-4xl max-h-[90dvh] flex flex-col overflow-hidden">
+          <DialogHeader className="shrink-0 pr-5">
+            <DialogTitle ref={guideHeading} tabIndex={showGuide ? -1 : undefined} className="flex items-center gap-2">
               <FileSpreadsheet className="h-5 w-5 text-primary" />
-              Import Transactions from Excel
+              {showGuide ? "Excel import guide" : "Import Transactions from Excel"}
             </DialogTitle>
             <DialogDescription>
-              Upload an Excel (.xlsx) file to preview, resolve duplicate transactions, and commit
-              to your ledger.
+              {showGuide
+                ? "Use the sample and column guide to prepare your transaction workbook."
+                : "Upload an Excel (.xlsx) file to preview, resolve duplicate transactions, and commit to your ledger."}
             </DialogDescription>
           </DialogHeader>
 
-          {clientError && (
+          {clientError && !showGuide && (
             <Alert variant="destructive" className="my-2">
               <AlertCircle className="h-4 w-4" />
               <AlertTitle>Import Error</AlertTitle>
@@ -274,58 +300,56 @@ export function ImportDialog({
           )}
 
           {/* STEP 1: UPLOAD */}
-          {step === "upload" && (
-            <div className="flex flex-col gap-6 py-4">
-              <div className="rounded-lg border bg-muted/40 p-4 flex items-center justify-between">
-                <div>
-                  <h4 className="font-medium text-sm">Download Template</h4>
-                  <p className="text-xs text-muted-foreground">
-                    Get the pre-formatted Excel template with column instructions and data validation.
-                  </p>
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleDownloadTemplate}
-                  disabled={isDownloadingTemplate}
-                  className="gap-2"
-                >
-                  {isDownloadingTemplate ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Download className="h-4 w-4" />
-                  )}
-                  Download Template (.xlsx)
+          {step === "upload" && showGuide && (
+            <>
+              <div className="min-h-0 overflow-y-auto overscroll-contain p-1">
+                <ImportGuide />
+              </div>
+              <DialogFooter className="shrink-0 border-t pt-3">
+                <Button variant="outline" onClick={() => setShowGuide(false)}>
+                  <ArrowLeft aria-hidden="true" className="h-4 w-4" /> Back to upload
                 </Button>
+              </DialogFooter>
+            </>
+          )}
+
+          {step === "upload" && !showGuide && (
+            <>
+              <div className="min-h-0 space-y-4 overflow-y-auto overscroll-contain p-1">
+                <div
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={handleDrop}
+                  className="rounded-lg border-2 border-dashed text-center transition hover:bg-muted/30 focus-within:ring-2 focus-within:ring-ring"
+                >
+                  <label htmlFor="file-input" className="flex cursor-pointer flex-col items-center gap-2 p-5">
+                    <div className="rounded-full bg-primary/10 p-2.5 text-primary">
+                      <Upload aria-hidden="true" className="h-5 w-5" />
+                    </div>
+                    <span className="break-all text-sm font-medium">
+                      {selectedFile ? selectedFile.name : "Click to select or drag and drop your file here"}
+                    </span>
+                    <span className="text-xs text-muted-foreground">Excel (.xlsx) files up to 2 MB (max 5,000 data rows)</span>
+                  </label>
+                  <input
+                    id="file-input"
+                    type="file"
+                    accept=".xlsx"
+                    className="sr-only"
+                    onChange={handleFileChange}
+                  />
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button ref={guideButton} variant="outline" size="sm" onClick={() => setShowGuide(true)}>
+                    <BookOpen aria-hidden="true" className="h-4 w-4" /> View Excel guide
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={handleDownloadTemplate} disabled={isDownloadingTemplate}>
+                    {isDownloadingTemplate ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                    Download Template (.xlsx)
+                  </Button>
+                </div>
               </div>
 
-              <div
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={handleDrop}
-                className="border-2 border-dashed rounded-lg p-8 text-center flex flex-col items-center justify-center gap-3 hover:bg-muted/30 transition cursor-pointer"
-                onClick={() => document.getElementById("file-input")?.click()}
-              >
-                <div className="rounded-full bg-primary/10 p-3 text-primary">
-                  <Upload className="h-6 w-6" />
-                </div>
-                <div>
-                  <p className="font-medium text-sm">
-                    {selectedFile ? selectedFile.name : "Click to select or drag and drop your file here"}
-                  </p>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Excel (.xlsx) files up to 2 MB (max 5,000 data rows)
-                  </p>
-                </div>
-                <input
-                  id="file-input"
-                  type="file"
-                  accept=".xlsx"
-                  className="hidden"
-                  onChange={handleFileChange}
-                />
-              </div>
-
-              <DialogFooter className="gap-2 sm:gap-0">
+              <DialogFooter className="shrink-0 flex-row justify-end gap-2 border-t pt-3 sm:gap-0">
                 <Button variant="outline" onClick={() => handleOpenChange(false)}>
                   Cancel
                 </Button>
@@ -336,7 +360,7 @@ export function ImportDialog({
                   Analyze & Preview
                 </Button>
               </DialogFooter>
-            </div>
+            </>
           )}
 
           {/* STEP 2: UPLOADING */}
@@ -356,7 +380,7 @@ export function ImportDialog({
           {step === "preview" && summary && (
             <div className="flex-1 flex flex-col min-h-0 gap-4 overflow-hidden">
               {/* Summary Cards */}
-              <div className="grid grid-cols-5 gap-2 text-center text-xs">
+              <div className="grid grid-cols-3 gap-2 text-center text-xs sm:grid-cols-5">
                 <div className="border rounded-md p-2 bg-background">
                   <div className="text-muted-foreground">Total Rows</div>
                   <div className="text-base font-semibold">{summary.rows_total}</div>
@@ -379,6 +403,10 @@ export function ImportDialog({
                 </div>
               </div>
 
+              <p className="text-xs text-muted-foreground">
+                Check the matched scheme code and plan for each row. The name in your spreadsheet is for reference.
+              </p>
+
               {/* Banners */}
               {summary.extra_columns && summary.extra_columns.length > 0 && (
                 <Alert className="py-2">
@@ -400,7 +428,7 @@ export function ImportDialog({
               )}
 
               {/* Filter Tabs */}
-              <div className="flex gap-2 border-b pb-2 text-xs">
+              <div className="flex flex-wrap gap-1 border-b pb-2 text-xs sm:gap-2">
                 <Button
                   variant={activeTab === "all" ? "default" : "ghost"}
                   size="sm"
@@ -467,6 +495,12 @@ export function ImportDialog({
                                 <span>Code: {r.fund.scheme_code}</span>
                                 {r.fund.plan_type && <span>• {r.fund.plan_type}</span>}
                               </div>
+                              {r.fund_name_in_file &&
+                                comparableFundName(r.fund_name_in_file) !== comparableFundName(r.fund.name) && (
+                                  <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
+                                    Entered in Excel <span className="font-medium">{r.fund_name_in_file}</span>. Verify the matched scheme.
+                                  </p>
+                                )}
                             </div>
                           ) : (
                             <span className="text-muted-foreground truncate block">
@@ -505,6 +539,7 @@ export function ImportDialog({
                                         : "text-muted-foreground"
                                   }`}
                                 >
+                                  {m.field && <code className="mr-1">{m.field}</code>}
                                   {m.message}
                                 </div>
                               ))}

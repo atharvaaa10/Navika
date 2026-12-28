@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GoalProbabilityPanel } from "@/components/goals/goal-probability-panel";
 import { BenchmarkCard } from "@/components/insights/benchmark-card";
 import { CostDragCard } from "@/components/insights/cost-drag-card";
+import { FundOverlapCard } from "@/components/insights/fund-overlap-card";
 import { SipHealthCard } from "@/components/insights/sip-health-card";
 import { ApiError } from "@/lib/api";
 import { fundsApi } from "@/lib/funds-api";
@@ -16,6 +17,7 @@ import goalProbFixture from "./fixtures/contract/goal-probability.json";
 import sipHealthFixture from "./fixtures/contract/sip-health.json";
 
 vi.mock("@/lib/insights-api", () => ({
+  getPortfolioFundOverlap: vi.fn(),
   getPortfolioSipHealth: vi.fn(),
   getPortfolioBenchmark: vi.fn(),
   listFundCosts: vi.fn(),
@@ -46,6 +48,26 @@ function renderWithQuery(ui: React.ReactElement) {
 describe("Phase 10 Insights and Goal Probability UI", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it("prompts for a second factsheet when overlap is unavailable", async () => {
+    vi.mocked(insightsApi.getPortfolioFundOverlap).mockResolvedValue({
+      valuation_as_of: "2026-11-15", total_funds: 2, covered_funds: 1, recognized_pct: "18.00",
+      shared_exposure_pct: null, shared_security_count: null, sector_coverage_pct: "0.00",
+      securities: [], sectors: [], fund_pairs: [], sources: [
+        { scheme_code: 118955, fund_name: "HDFC Flexi Cap Fund", state: "available", estimated_value: false,
+          holdings_weight_pct: "36.00", disclosure: { id: "11111111-1111-1111-1111-111111111111", title: "November holdings", as_of_date: "2026-11-01" } },
+        { scheme_code: 120716, fund_name: "UTI Nifty 50 Index Fund", state: "missing", estimated_value: false,
+          holdings_weight_pct: null, disclosure: null },
+      ],
+    });
+    renderWithQuery(<FundOverlapCard portfolioId="test-overlap" />);
+    expect(await screen.findByText("1 of 2")).toBeVisible();
+    expect(screen.getByText("—")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Upload factsheet for UTI Nifty 50 Index Fund" })).toHaveAttribute(
+      "href", "/documents?uploadFor=120716",
+    );
+    expect(screen.queryByText(/No shared securities were found/)).not.toBeInTheDocument();
   });
 
   it("SipHealthCard renders data state with labels and empty state cleanly", async () => {

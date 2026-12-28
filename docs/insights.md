@@ -5,7 +5,6 @@ Phase 10 introduces four deterministic and probabilistic analytics engines on to
 > **Important Boundaries & Disclaimers**
 > - Expense ratios in the Cost Drag engine are **user-entered estimates** and are **never read from uploaded fund documents** (even if a factsheet exists in RAG).
 > - Monte Carlo goal simulations use **illustrative assumptions, not a forecast** and are provided for educational scenario exploration only.
-> - Portfolio fund overlap and automated alerts are **not** part of Phase 10.
 
 ---
 
@@ -80,3 +79,11 @@ All 8 routes enforce `Cache-Control: no-store`, user-scoped `404` isolation, and
 - `POST /api/v1/goals/probability-preview`
 
 Read-only AI tools exposed in `app/ai/tools/insights.py`: `get_sip_health`, `compare_benchmark`, `get_cost_drag`, `get_goal_probability`.
+
+## 5. Fund overlap
+
+`GET /api/v1/portfolios/{portfolio_id}/fund-overlap` reads the latest usable linked factsheet for each open fund. In **Fund Documents & Factsheets**, upload a PDF for a single scheme or use **Link fund** on an existing factsheet. Security names and percentage weights must be readable as a table. The disclosure date and source pages appear with results.
+
+- Navika matches securities by ISIN when supplied, then by normalized names where that match is unambiguous.
+- Portfolio exposure multiplies each fund's disclosed weight by that fund's share of the current portfolio value. Pair overlap adds the smaller weight of each shared security across the two funds.
+- Sector exposure uses the sector labels present in the source. Coverage shows how much of the full portfolio the available disclosures represent, including holdings that are unique to one fund.

@@ -11,6 +11,51 @@ from app.services.goal_projection import (
     months_remaining,
     project,
 )
+from app.services.goal_scenarios import project_scenario
+
+
+def test_scenario_baseline_agrees_with_existing_goal_projection() -> None:
+    result = project_scenario(
+        current_value=Decimal("100000"),
+        monthly_sip=Decimal("10000"),
+        target_amount=Decimal("250000"),
+        months=12,
+        annual_return_pct=Decimal(12),
+        inflation_pct=Decimal(0),
+    )
+    assert result.projected_value == Decimal("240775.78")
+    assert result.shortfall == Decimal("9224.22")
+    assert result.new_contributions == Decimal("120000.00")
+
+
+def test_scenario_increases_sip_on_the_thirteenth_deposit_at_zero_return() -> None:
+    result = project_scenario(
+        current_value=Decimal(100),
+        monthly_sip=Decimal(10),
+        target_amount=Decimal(300),
+        months=13,
+        annual_return_pct=Decimal(0),
+        inflation_pct=Decimal(0),
+        step_up_pct=Decimal(10),
+        lump_sum=Decimal(25),
+    )
+    assert result.new_contributions == Decimal("156.00")
+    assert result.projected_value == Decimal("256.00")
+    assert result.shortfall == Decimal("44.00")
+
+
+def test_scenario_adjusts_target_and_purchasing_power_separately() -> None:
+    result = project_scenario(
+        current_value=Decimal(1210),
+        monthly_sip=Decimal(0),
+        target_amount=Decimal(1000),
+        months=24,
+        annual_return_pct=Decimal(0),
+        inflation_pct=Decimal(10),
+    )
+    assert result.projected_value == result.target_at_date == Decimal("1210.00")
+    assert result.value_in_todays_rupees == Decimal("1000.00")
+    assert result.shortfall == result.surplus == Decimal("0.00")
 
 
 def test_example_g1() -> None:

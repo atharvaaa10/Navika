@@ -2,19 +2,26 @@
 
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from io import BytesIO
 from typing import Any
+from uuid import UUID
 
 import pytest
 from httpx import AsyncClient
+from reportlab.lib import colors
+from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.platypus import Paragraph, SimpleDocTemplate, Table, TableStyle
 from sqlalchemy import event, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_clock
+from app.api.v1.documents import get_task_dispatcher
 from app.core.constants import ANALYTICS_REQUESTS_PER_MIN
 from app.core.db import get_engine
-from app.core.synthetic_funds import SYNTHETIC_PPFC, SYNTHETIC_VALUATION_FUND
+from app.core.synthetic_funds import SYNTHETIC_DEBT_FUND, SYNTHETIC_PPFC, SYNTHETIC_VALUATION_FUND
 from app.models.fund import Fund
 from app.models.nav_history import NavHistory
+from app.services.ingest_service import IngestService
 
 
 async def _auth_headers(client: AsyncClient, email: str) -> dict[str, str]:
@@ -78,6 +85,165 @@ def _clear_clock(client: AsyncClient) -> None:
     test_app = getattr(transport, "app", None)
     if test_app is not None:
         test_app.dependency_overrides.pop(get_clock, None)
+
+
+@pytest.mark.asyncio
+async def test_fund_overlap_uses_scoped_pdf_disclosures_and_reports_partial_coverage(
+    client: AsyncClient,
+    test_session: AsyncSession,
+    seed_synthetic_funds: None,
+) -> None:
+    owner = await _auth_headers(client, "overlap_owner@example.com")
+    other = await _auth_headers(client, "overlap_other@example.com")
+    portfolio_id = await _create_portfolio(client, owner)
+    path = f"/api/v1/portfolios/{portfolio_id}"
+    codes = [
+        SYNTHETIC_PPFC.scheme_code,
+        SYNTHETIC_VALUATION_FUND.scheme_code,
+        SYNTHETIC_DEBT_FUND.scheme_code,
+    ]
+    funds = await test_session.scalars(select(Fund).where(Fund.scheme_code.in_(codes)))
+    for fund in funds:
+        fund.latest_nav = Decimal("100")
+        fund.latest_nav_date = date(2026, 11, 15)
+    await test_session.commit()
+    for code, units in zip(codes, ("600", "300", "100"), strict=True):
+        bought = await client.post(
+            f"{path}/transactions",
+            headers=owner,
+            json={
+                "scheme_code": code,
+                "txn_type": "buy",
+                "txn_date": "2025-01-02",
+                "units": units,
+                "nav": "100",
+            },
+        )
+        assert bought.status_code == 201
+
+    class NoopDispatcher:
+        def dispatch_process(self, document_id: str) -> None:
+            pass
+
+    test_app = getattr(getattr(client, "_transport", None), "app", None)
+    previous = test_app.dependency_overrides.get(get_task_dispatcher)
+    test_app.dependency_overrides[get_task_dispatcher] = NoopDispatcher
+
+    async def upload(
+        headers: dict[str, str], code: int | None, label: str, rows: list[list[str]], as_of: str
+    ) -> str:
+        output = BytesIO()
+        styles = getSampleStyleSheet()
+        table = Table(rows)
+        table.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.6, colors.black)]))
+        SimpleDocTemplate(output).build(
+            [
+                Paragraph(label, styles["Title"]),
+                Paragraph(
+                    "Example monthly fund disclosure with a structured holdings table and portfolio weights.",
+                    styles["Normal"],
+                ),
+                table,
+            ]
+        )
+        form = {"title": label, "doc_type": "factsheet", "as_of_date": as_of}
+        if code is not None:
+            form["scheme_code"] = str(code)
+        response = await client.post(
+            "/api/v1/documents",
+            headers=headers,
+            files={
+                "file": ("holdings.pdf", output.getvalue(), "application/pdf"),
+            },
+            data=form,
+        )
+        assert response.status_code == 202, response.text
+        document_id = response.json()["data"]["id"]
+        result = await IngestService.process_document(test_session, UUID(document_id))
+        assert result["status"] == "ready", result
+        return document_id
+
+    try:
+        empty = (await client.get(f"{path}/fund-overlap", headers=owner)).json()["data"]
+        assert empty["covered_funds"] == 0 and empty["shared_exposure_pct"] is None
+        columns = ["Name of the Instrument", "ISIN", "Industry", "% to Net Assets"]
+        a = await upload(
+            owner,
+            codes[0],
+            "Growth holdings",
+            [
+                columns,
+                ["Harbor Bank Ltd", "INE000A01001", "Financial Services", "12.00"],
+                ["Chart Systems Ltd", "INE000B01001", "Technology", "18.00"],
+                ["Net Current Assets", "", "", "70.00"],
+            ],
+            "2026-10-30",
+        )
+        await upload(
+            owner,
+            codes[0],
+            "New summary without holdings",
+            [
+                ["Benchmark", "Change (%)"],
+                ["Example Index", "12.00"],
+            ],
+            "2026-11-15",
+        )
+        b = await upload(
+            owner,
+            None,
+            "Index holdings",
+            [
+                ["Holding", "Sector", "Weight (%)"],
+                ["Harbor Bank Limited", "financial services", "5.00"],
+                ["Coastal Stores", "Consumer", "25.00"],
+            ],
+            "2026-11-01",
+        )
+        incomplete = (await client.get(f"{path}/fund-overlap", headers=owner)).json()["data"]
+        assert incomplete["covered_funds"] == 1 and incomplete["shared_exposure_pct"] is None
+        link_path = f"/api/v1/documents/{b}/fund"
+        assert (
+            await client.patch(link_path, json={"scheme_code": codes[1]}, headers=other)
+        ).status_code == 404
+        linked = await client.patch(link_path, json={"scheme_code": codes[1]}, headers=owner)
+        assert linked.status_code == 200, linked.text
+        assert linked.json()["data"]["fund"]["scheme_code"] == codes[1]
+        await upload(
+            other,
+            codes[2],
+            "Another user's debt holding",
+            [
+                ["Holding", "Weight (%)"],
+                ["Harbor Bank Ltd", "30.00"],
+            ],
+            "2026-11-11",
+        )
+
+        response = await client.get(f"{path}/fund-overlap", headers=owner)
+        assert response.status_code == 200, response.text
+        assert response.headers["Cache-Control"] == "no-store"
+        data = response.json()["data"]
+        assert (data["covered_funds"], data["total_funds"]) == (2, 3)
+        assert data["recognized_pct"] == "27.00"
+        assert data["shared_exposure_pct"] == "8.70"
+        assert data["shared_security_count"] == 1
+        assert data["securities"][0]["isin"] == "INE000A01001"
+        assert data["securities"][0]["portfolio_pct"] == "8.70"
+        assert {part["page"] for part in data["securities"][0]["funds"]} == {1}
+        assert data["fund_pairs"][0]["overlap_pct"] == "5.00"
+        assert data["sector_coverage_pct"] == "27.00"
+        assert data["sectors"][0] == {"name": "Technology", "portfolio_pct": "10.80"}
+        sources = {source["scheme_code"]: source for source in data["sources"]}
+        assert sources[codes[0]]["disclosure"]["id"] == a
+        assert sources[codes[1]]["disclosure"]["id"] == b
+        assert sources[codes[2]]["state"] == "missing"
+        assert (await client.get(f"{path}/fund-overlap", headers=other)).status_code == 404
+    finally:
+        if previous is None:
+            test_app.dependency_overrides.pop(get_task_dispatcher, None)
+        else:
+            test_app.dependency_overrides[get_task_dispatcher] = previous
 
 
 @pytest.mark.asyncio

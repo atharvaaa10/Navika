@@ -5,8 +5,8 @@ FolioPilot allows users to define financial goals (e.g. Retirement, Home Purchas
 ## 1. Principles & Mode
 
 - **Fixed Return Mode**:
-  - In Phase 6, all projections use a fixed nominal annual compounding rate of 12.00% (`GOAL_ANNUAL_RETURN_PCT = Decimal("12")`), corresponding to an effective monthly rate of 1.00% ($r_m = 0.01$).
-  - Variable user-selected rates and Monte Carlo probabilistic projections are planned for Phase 10.
+  - Saved-goal projections use a fixed nominal annual rate of 12.00% (`GOAL_ANNUAL_RETURN_PCT = Decimal("12")`), corresponding to a monthly rate of 1.00% ($r_m = 0.01$).
+  - Scenario comparison and Monte Carlo probability offer separate, editable assumptions.
 - **Period-Start Annuity (Annuity Due)**:
   - SIP contributions are credited at the beginning of each month (`GOAL_SIP_AT_PERIOD_START = True`), capturing the investor behavior where SIPs deduct early in the monthly cycle and compound across the full monthly interval.
 - **Combined Current Assets & Monthly Contributions**:
@@ -59,3 +59,9 @@ The goal status is derived automatically:
 - Maximum linked portfolios / SIPs per goal: 20 (`GOAL_MAX_LINKS = 20`).
 - Target date must be in the future, up to 60 years ahead (`GOAL_MAX_YEARS = 60`).
 - Deleting a linked portfolio or SIP does not delete the goal; it cascades safely in junction tables `goal_portfolios` and `goal_sips`.
+
+## 4. Scenario comparison
+
+`POST /api/v1/goals/{goal_id}/scenarios` compares the current plan with an annual SIP increase, a lump sum today, or an alternate future date. All cases start with the saved goal's latest balance and combined monthly SIP. Changes are applied individually and the comparison leaves the goal untouched.
+
+The comparison divides the entered annual return by 12 for monthly growth. The step-up case raises the monthly amount after each 12 deposits. Inflation compounds over the modeled whole months, increases the target at each case's date, and expresses projected purchasing power in today's rupees. Use 0% inflation when the saved target already represents future prices.

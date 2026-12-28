@@ -7,6 +7,7 @@ import {
   GoalResponse,
   GoalResponseSchema,
   GoalsListResponseSchema,
+  GoalScenarioResponseSchema,
   validateContract,
 } from "./schemas/contract";
 
@@ -18,6 +19,22 @@ export interface GoalPayload {
   manual_monthly_sip?: string | number;
   portfolio_ids?: string[];
   sip_ids?: string[];
+}
+
+export interface GoalScenarioPayload {
+  annual_return_pct: string;
+  inflation_pct: string;
+  annual_sip_step_up_pct: string;
+  lump_sum: string;
+  alternate_target_date?: string;
+}
+
+export async function compareGoalScenarios(goalId: string, payload: GoalScenarioPayload) {
+  const raw = await apiClient<unknown>(`/api/v1/goals/${encodeURIComponent(goalId)}/scenarios`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+  return validateContract(GoalScenarioResponseSchema, raw, "POST /goals/{id}/scenarios");
 }
 
 export async function listGoals(): Promise<GoalResponse[]> {

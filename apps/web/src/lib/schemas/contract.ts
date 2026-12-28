@@ -874,6 +874,28 @@ export const GoalResponseSchema = z.object({
 export type GoalResponse = z.infer<typeof GoalResponseSchema>;
 
 export const GoalsListResponseSchema = z.array(GoalResponseSchema);
+
+export const GoalScenarioResponseSchema = z.object({
+  as_of: z.string(),
+  current_value: z.string(),
+  monthly_sip: z.string(),
+  annual_return_pct: z.string(),
+  inflation_pct: z.string(),
+  cases: z.array(z.object({
+    kind: z.enum(["current", "annual_step_up", "lump_sum", "alternate_date"]),
+    target_date: z.string(),
+    months: z.number().int().nonnegative(),
+    annual_sip_step_up_pct: z.string(),
+    lump_sum: z.string(),
+    projected_value: z.string(),
+    target_at_date: z.string(),
+    value_in_todays_rupees: z.string(),
+    shortfall: z.string(),
+    surplus: z.string(),
+    new_contributions: z.string(),
+  })),
+});
+export type GoalScenarioResponse = z.infer<typeof GoalScenarioResponseSchema>;
 export type GoalsListResponse = z.infer<typeof GoalsListResponseSchema>;
 
 // Phase 6 Error Schemas
@@ -1230,6 +1252,33 @@ export const DocumentStatusResponseSchema = z.object({
   limits: DocumentLimitsSchema,
 });
 export type DocumentStatusResponse = z.infer<typeof DocumentStatusResponseSchema>;
+
+export const FundOverlapResponseSchema = z.object({
+  valuation_as_of: z.string().nullable(),
+  total_funds: z.number(),
+  covered_funds: z.number(),
+  recognized_pct: z.string(),
+  shared_exposure_pct: z.string().nullable(),
+  shared_security_count: z.number().nullable(),
+  sector_coverage_pct: z.string(),
+  sources: z.array(z.object({
+    scheme_code: z.number(),
+    fund_name: z.string(),
+    state: z.enum(["available", "missing", "processing", "unreadable"]),
+    disclosure: z.object({ id: z.string().uuid(), title: z.string(), as_of_date: z.string().nullable() }).nullable(),
+    holdings_weight_pct: z.string().nullable(),
+    estimated_value: z.boolean(),
+  })),
+  securities: z.array(z.object({
+    name: z.string(),
+    isin: z.string().nullable(),
+    portfolio_pct: z.string(),
+    funds: z.array(z.object({ scheme_code: z.number(), weight_pct: z.string(), page: z.number() })),
+  })),
+  sectors: z.array(z.object({ name: z.string(), portfolio_pct: z.string() })),
+  fund_pairs: z.array(z.object({ first_code: z.number(), second_code: z.number(), shared_count: z.number(), overlap_pct: z.string() })),
+});
+export type FundOverlapResponse = z.infer<typeof FundOverlapResponseSchema>;
 
 export const BrowserIndexBatchSchema = z.object({
   items: z.array(z.object({

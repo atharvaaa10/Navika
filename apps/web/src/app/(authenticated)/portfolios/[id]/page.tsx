@@ -40,6 +40,7 @@ import { ImportHistory } from "@/components/imports/import-history";
 import { RebalanceSection } from "@/components/rebalance/rebalance-section";
 import { BenchmarkCard } from "@/components/insights/benchmark-card";
 import { CostDragCard } from "@/components/insights/cost-drag-card";
+import { FundOverlapCard } from "@/components/insights/fund-overlap-card";
 import { SipHealthCard } from "@/components/insights/sip-health-card";
 import { ValuationCards, formatXirrPercent, getXirrMessage } from "@/components/valuation/valuation-cards";
 import { ValueSeriesChart } from "@/components/valuation/value-series-chart";
@@ -293,6 +294,7 @@ export default function PortfolioDetailPage({ params }: PageProps) {
     queryClient.invalidateQueries({ queryKey: ["holdings", id] });
     queryClient.invalidateQueries({ queryKey: ["transactions", id] });
     queryClient.invalidateQueries({ queryKey: ["portfolio-valuation", id] });
+    queryClient.invalidateQueries({ queryKey: ["fund-overlap", id] });
     queryClient.invalidateQueries({ queryKey: ["cost-drag", id] });
     queryClient.invalidateQueries({ queryKey: ["benchmark-comparison", id] });
     queryClient.invalidateQueries({ queryKey: ["sip-health", id] });
@@ -518,6 +520,7 @@ export default function PortfolioDetailPage({ params }: PageProps) {
         <a className="workspace-tab" href="#sips">SIPs</a>
         <a className="workspace-tab" href="#allocation">Allocation</a>
         <a className="workspace-tab" href="#insights-heading">Insights</a>
+        <a className="workspace-tab" href="#fund-overlap">Fund overlap</a>
         <a className="workspace-tab" href="#imports">Excel history</a>
       </nav>
 
@@ -1017,6 +1020,7 @@ export default function PortfolioDetailPage({ params }: PageProps) {
             Deterministic SIP discipline, benchmark NAV replay, and user-entered expense ratio drag.
           </p>
         </div>
+        <FundOverlapCard portfolioId={id} />
         <SipHealthCard portfolioId={id} />
         <BenchmarkCard portfolioId={id} />
         <CostDragCard portfolioId={id} />

@@ -2,9 +2,49 @@
 
 from datetime import date
 from decimal import Decimal
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from app.core.constants import GOAL_ANNUAL_RETURN_PCT, GOAL_MAX_AMOUNT
+
+GoalScenarioKind = Literal["current", "annual_step_up", "lump_sum", "alternate_date"]
+
+
+class GoalScenarioRequest(BaseModel):
+    """Shared assumptions and optional changes to compare on one saved goal."""
+
+    annual_return_pct: Decimal = Field(
+        default=GOAL_ANNUAL_RETURN_PCT, ge=-30, le=30, decimal_places=2
+    )
+    inflation_pct: Decimal = Field(default=Decimal(0), ge=0, le=20, decimal_places=2)
+    annual_sip_step_up_pct: Decimal = Field(default=Decimal(0), ge=0, le=30, decimal_places=2)
+    lump_sum: Decimal = Field(default=Decimal(0), ge=0, le=GOAL_MAX_AMOUNT, decimal_places=2)
+    alternate_target_date: date | None = None
+
+
+class GoalScenarioCase(BaseModel):
+    kind: GoalScenarioKind
+    target_date: date
+    months: int
+    annual_sip_step_up_pct: str
+    lump_sum: str
+    projected_value: str
+    target_at_date: str
+    value_in_todays_rupees: str
+    shortfall: str
+    surplus: str
+    new_contributions: str
+
+
+class GoalScenarioResponse(BaseModel):
+    as_of: date
+    current_value: str
+    monthly_sip: str
+    annual_return_pct: str
+    inflation_pct: str
+    cases: list[GoalScenarioCase]
 
 
 class CreateGoalRequest(BaseModel):

@@ -1,6 +1,6 @@
 <div align="center">
 
-# FolioPilot
+# Navika
 
 **Indian Mutual Fund Portfolio Intelligence, Deterministic Ledger Analytics & Grounded Document RAG Platform**
 
@@ -18,8 +18,9 @@
 
 ## Table of Contents
 
-- [What FolioPilot Does](#what-foliopilot-does)
+- [What Navika Does](#what-navika-does)
 - [Scope & Project Status](#scope--project-status)
+- [Planning and analysis updates](#planning-and-analysis-updates)
 - [Architecture & Data Flows](#architecture--data-flows)
   - [1. System & Production Network Architecture](#1-system--production-network-architecture)
   - [2. AMFI NAV Ingestion & SIP Ledger Pipeline](#2-amfi-nav-ingestion--sip-ledger-pipeline)
@@ -42,9 +43,9 @@
 
 ---
 
-## What FolioPilot Does
+## What Navika Does
 
-FolioPilot gives Indian mutual fund investors a single self-hostable workbench where every rupee, unit, and NAV point stays auditable:
+Navika is a self-hostable workspace for tracking Indian mutual fund portfolios, SIPs, and financial goals. The repository and local service names use `FolioPilot`.
 
 1. **Tracks AMFI Mutual Funds Automatically**: Syncs daily schemes and NAVs from AMFI `NAVAll.txt`, classifies schemes deterministically across `5` asset classes and `47` sub-categories, and backfills historical series via `mfapi.in`.
 2. **Maintains an Audit-Grade Transaction Ledger**: Computes positions via chronological weighted average cost with row-level `FOR UPDATE` portfolio locks preventing negative-unit sells, supports `.xlsx` bulk imports with duplicate detection and batch undo, and automates monthly SIPs.
@@ -59,10 +60,17 @@ FolioPilot gives Indian mutual fund investors a single self-hostable workbench w
 | Status | Phases / Features | Details |
 | :--- | :--- | :--- |
 | **Implemented** | **Phases 0–11 & 14** | Full platform from Auth, AMFI Master, Ledger, SIPs, Excel Imports, Valuation/XIRR, Rebalancing/Risk/Goals, AI Assistant, Document RAG, Eval Harness, Insights, Alerts, and Production Packaging ([docs/STATUS.md](docs/STATUS.md)) |
-| **Skipped by Decision** | **Phases 12, 13 & Fund Overlap** | **Phase 12** (CAS PDF import), **Phase 13** (FIFO tax lots & capital gains tax reporting), and **Fund Overlap** (left out of Phase 10) are intentionally excluded |
+| **Follow-up releases** | **Excel guide, fund overlap, and goal scenarios** | Separate sample workbook view, factsheet-based exposure, and editable goal what-ifs |
+| **Deferred** | **Phases 12 and 13** | CAS PDF import, FIFO tax lots, and capital gains tax reporting |
 | **Offline-Safe by Default** | **AI & Email** | Runs out of the box with `LLM_PROVIDER=fake`, `EMBEDDING_PROVIDER=none`/`fake`, and `EMAIL_PROVIDER=none`—no paid keys required locally |
 
 ---
+
+## Planning and analysis updates
+
+1. **Excel import guide.** Open **Portfolio → Import from Excel** to upload directly. **View Excel guide** opens the annotated example and filled `.xlsx` download separately. The preview shows the resolved scheme and row-level errors before commit.
+2. **Fund overlap.** Open **Portfolio → Fund overlap**. Link one dated factsheet with a holdings table to each scheme from **Fund Documents & Factsheets**. Navika displays shared securities, pair overlap, reported sector exposure, source pages, and coverage for the holdings it can read. [Fund overlap method](docs/insights.md#5-fund-overlap)
+3. **Goal scenarios.** Open **Goals → Scenarios** to compare the current plan with a recurring SIP increase, a lump sum today, or a different target date. Adjust annual return and inflation to compare projected balance, shortfall, and purchasing power. [Goal scenario method](docs/goals.md#4-scenario-comparison)
 
 ## Architecture & Data Flows
 
@@ -230,11 +238,11 @@ Prints page counts, average characters/page, table detections, chunk min/median/
 | **Fund Master & NAV** | Daily AMFI `NAVAll.txt` parsing (~14,500+ schemes), sanity guards (`>= 5,000` schemes & `>= 70%` active retention), `docs/classification.json` taxonomy (`5` asset classes, `47` sub-categories), full-text/substring/ISIN/code search, on-demand `mfapi.in` NAV backfill |
 | **Portfolios & Ledger** | Portfolio CRUD, target allocation editor (`decimal.js` `100.00%` sum check), append-only buy/sell ledger with `FOR UPDATE` locks, weighted average cost positions, realized gains |
 | **SIP Automation** | Monthly schedule preview (`day_of_month` `1..28`), annual step-up math, pause/same-day-resume cancellation & end controls, catch-up Celery execution, `sip_installment_id` unique ledger linking & skip workflow |
-| **Excel Imports** | Downloadable `.xlsx` template with `Instructions` sheet (`GET /api/v1/imports/template`), in-memory `openpyxl` parsing (`<= 2 MB`, `<= 5,000` rows, formula guard), duplicate detection, skip-invalid commits, batch undo |
+| **Excel Imports** | Direct upload, separate column guide and filled workbook, blank `.xlsx` template (`GET /api/v1/imports/template`), row preview, duplicate detection, skip-invalid commits, and batch undo |
 | **Valuation & XIRR** | Portfolio & aggregate dashboard valuation with explicit `"as of"` dates, NAV fallback attribution, closed-form/Brent XIRR (`> 30` days; short-period flags), `1M`/`6M`/`1Y`/`3Y`/`5Y`/`MAX` portfolio value series |
-| **Rebalance, Risk & Goals** | Drift calculation & trade action sizing, saved rebalance run history, 4-factor `0–100` risk gauge, `12%` annual compounding goal projections linked live to portfolios and SIPs |
+| **Rebalance, Risk & Goals** | Drift calculation, saved rebalance runs, four-factor risk gauge, saved-goal projections, and scenario comparisons with editable inflation and return assumptions |
 | **AI Assistant & RAG** | Streaming chat, strict read-only `ToolRegistry` (`20` tools), numeric grounding verifier, natural-language goal extraction (`/assistant/parse-goal`), PDF ingestion (`<= 10 MB`, `<= 60` pages) with `FTS + pgvector` RRF search & refusal thresholds, deterministic & live evaluation harness (`python -m app.evals`) |
-| **Insights** | SIP adherence streaks & 6-month stop what-if projections, cashflow-matched benchmark NAV replay, user-entered TER compounding cost drag estimator, Monte Carlo goal probability (log-normal simulation & `0`-volatility deterministic check) |
+| **Insights** | SIP adherence and what-ifs, cash-flow-matched benchmark replay, expense-ratio cost drag, Monte Carlo goal probability, and factsheet-based fund overlap |
 | **Alerts & Notifications** | `DRIFT_ABOVE`, `SIP_DELAYED`, and `GOAL_OFF_TRACK` rules with hysteresis & cooldown deduplication, in-app notification center & unread counter, daily-capped SMTP email delivery (`5/day`), HMAC-SHA256 signed webhooks with DNS resolution & private-IP SSRF blocking |
 | **Production Packaging** | Multi-stage non-root Dockerfiles (`api` & Next.js `standalone` `web`) with `HEALTHCHECK`, `python -m app.cli check-config`, Caddy TLS/security-header proxy, `backup.sh` / `restore.sh`, GitHub Actions CI + GHCR build + SSH deploy workflows |
 
@@ -252,7 +260,7 @@ Prints page counts, average characters/page, table detections, chunk min/median/
   `health`, `auth`, `users`, `funds`, `nav`, `portfolios`, `sips`, `imports`, `valuation`, `rebalance`, `risk`, `goals`, `assistant`, `documents`, `insights`, `alerts`
 - **Read-Only AI Tools (`apps/api/app/ai/tools/`)**:
   `list_portfolios`, `get_holdings`, `list_transactions`, `list_sips`, `get_valuation`, `get_value_history`, `what_if_allocation`, `get_rebalance_suggestions`, `get_risk_score`, `list_goals`, `get_goal`, `project_goal`, `get_sip_health`, `compare_benchmark`, `get_cost_drag`, `get_goal_probability`, `search_funds`, `get_fund`, `list_documents`, `search_documents`
-- **Alembic Schema Revisions (`12`)**: `0001_initial_extensions` through `0012_alerts_tables`
+- **Alembic Schema Revisions (`14`)**: `0001_initial_extensions` through `0014_browser_document_passages`
 - **Celery Worker Tasks (`12` tasks, `9` Beat entries in `apps/api/app/workers/beat_schedule.py`)**:
   - Periodic Beat tasks: `sync_amfi_nav` (morning & evening), `execute_due_sip_installments` (morning & evening), `evaluate_alerts` (morning & evening), `purge_expired_refresh_tokens`, `purge_expired_import_previews`, `purge_stale_document_uploads`
   - On-demand tasks: `ping`, `backfill_nav_history`, `execute_pending_for_fund`, `process_document`, `embed_document`, `deliver_notification_delivery`

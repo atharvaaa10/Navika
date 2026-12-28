@@ -229,6 +229,26 @@ class DocumentService:
         return doc
 
     @staticmethod
+    async def link_factsheet_fund(
+        session: AsyncSession,
+        document_id: uuid.UUID,
+        user_id: uuid.UUID,
+        scheme_code: int,
+    ) -> Document:
+        """Associate an owned factsheet with a scheme while preserving its indexed text."""
+        doc = await DocumentRepository.get_by_id(session, document_id, user_id, for_update=True)
+        if doc is None:
+            raise DocumentNotFoundError("Document not found")
+        if doc.doc_type != "factsheet":
+            raise ValidationError("Only factsheets can be linked for fund overlap")
+        fund = await FundRepository.get_by_scheme_code(session, scheme_code)
+        if fund is None:
+            raise FundNotFoundError("Fund scheme not found")
+        doc.fund = fund
+        await session.flush()
+        return doc
+
+    @staticmethod
     async def delete_document(
         session: AsyncSession,
         document_id: uuid.UUID,

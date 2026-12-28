@@ -33,6 +33,17 @@ def months_remaining(today: date, target_date: date) -> int:
     return max(0, raw_months)
 
 
+def contribution_factors(
+    monthly_rate: Decimal, months: int, sip_at_period_start: bool = GOAL_SIP_AT_PERIOD_START
+) -> tuple[Decimal, Decimal]:
+    """Growth of a starting balance and future value of one unit contributed monthly."""
+    growth = (1 + monthly_rate) ** months
+    multiplier = (growth - 1) / monthly_rate if monthly_rate else Decimal(months)
+    if sip_at_period_start:
+        multiplier *= 1 + monthly_rate
+    return growth, multiplier
+
+
 def project(
     current_value: Decimal,
     monthly_sip: Decimal,
@@ -67,13 +78,8 @@ def project(
             required_sip = None
             additional_needed = None
     else:
-        one_plus_r_n = (Decimal("1") + r) ** months
-        if sip_at_period_start:
-            multiplier = ((one_plus_r_n - Decimal("1")) / r) * (Decimal("1") + r)
-        else:
-            multiplier = (one_plus_r_n - Decimal("1")) / r
-
-        fv_current = current_value * one_plus_r_n
+        growth, multiplier = contribution_factors(r, months, sip_at_period_start)
+        fv_current = current_value * growth
         fv_sip = monthly_sip * multiplier
         projected_value = (fv_current + fv_sip).quantize(Decimal("0.01"), ROUND_HALF_UP)
         shortfall = max(Decimal("0.00"), target_amount - projected_value)

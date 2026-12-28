@@ -148,6 +148,14 @@ export const documentsApi = {
     return validateContract(DocumentSummarySchema, data, "GET /documents/:id");
   },
 
+  linkFactsheetFund: async (documentId: string, schemeCode: number): Promise<DocumentSummary> => {
+    const data = await apiClient<unknown>(`/api/v1/documents/${encodeURIComponent(documentId)}/fund`, {
+      method: "PATCH",
+      body: JSON.stringify({ scheme_code: schemeCode }),
+    });
+    return validateContract(DocumentSummarySchema, data, "PATCH /documents/:id/fund");
+  },
+
   deleteDocument: async (documentId: string): Promise<void> => {
     await apiClient<void>(`/api/v1/documents/${encodeURIComponent(documentId)}`, {
       method: "DELETE",
